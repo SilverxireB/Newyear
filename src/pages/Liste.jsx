@@ -5,11 +5,12 @@ import {
   addItem,
   assignFamily,
   bulkAdd,
+  bulkAddBring,
   removeItem,
   subscribeList,
   toggleDone,
 } from '../lib/list.js'
-import { SHOPPING_TEMPLATE } from '../data/shoppingTemplate.js'
+import { BRING_TEMPLATE, SHOPPING_TEMPLATE } from '../data/shoppingTemplate.js'
 
 const TABS = [
   { id: 'shopping', label: '🛒 Alışveriş' },
@@ -179,6 +180,21 @@ function BringView({ items, families, user, profile }) {
         <div className="card p-8 text-center text-slate-400">
           <div className="text-4xl mb-2">🎁</div>
           Henüz getirilecek bir şey yok. Yukarıdan ekle — sonra aileler havuzdan üstlenir.
+          <div className="mt-4">
+            <button
+              onClick={() =>
+                bulkAddBring({
+                  items: BRING_TEMPLATE,
+                  families,
+                  uid: user.uid,
+                  name: profile.name,
+                })
+              }
+              className="btn-gold"
+            >
+              🧾 Hazır listeyi yükle ({BRING_TEMPLATE.length} madde, ailelere atanmış)
+            </button>
+          </div>
         </div>
       ) : (
         <>

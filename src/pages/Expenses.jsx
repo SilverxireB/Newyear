@@ -324,6 +324,25 @@ function Settlement({ settlement, familyById, hasTombala, admin }) {
             🎱 Tombala kayıtlarını sıfırla
           </button>
         )}
+        {admin && (
+          <button
+            onClick={async () => {
+              if (
+                confirm(
+                  'YENİ YILA HAZIRLIK: TÜM masraflar ve tombala kayıtları silinecek, tüm aileler sıfırlanacak. Geri alınamaz. Emin misin?',
+                )
+              ) {
+                const { clearAllExpenses } = await import('../lib/expenses.js')
+                await clearAllExpenses()
+                await clearLedger()
+                alert('Tüm harcamalar sıfırlandı. Yeni yıla hazırız! 🎆')
+              }
+            }}
+            className="mt-2 block text-xs text-slate-500 hover:text-rose-400"
+          >
+            🧹 Yeni yıla hazırla — tüm masrafları sıfırla
+          </button>
+        )}
       </div>
     </div>
   )

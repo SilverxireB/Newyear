@@ -95,3 +95,30 @@ export async function assignFamily(item, familyId) {
 export async function removeItem(id) {
   await deleteDoc(doc(db, COL, id))
 }
+
+// Hazır "getirilecekler" şablonunu aile adlarıyla eşleştirerek topluca ekler.
+// items: [{title, family}] — family adı canlı aile listesinde aranır; bulunamazsa havuzda kalır.
+export async function bulkAddBring({ items, families, uid, name }) {
+  const batch = writeBatch(db)
+  const now = serverTimestamp()
+  items.forEach(({ title, family }) => {
+    const fam = (families || []).find((f) =>
+      (f.name || '').toLocaleLowerCase('tr').includes((family || '').toLocaleLowerCase('tr')),
+    )
+    const ref = doc(collection(db, COL))
+    batch.set(ref, {
+      title,
+      type: 'bring',
+      done: false,
+      doneByName: null,
+      addedByUid: uid,
+      addedByName: name,
+      assignedUid: null,
+      assignedName: null,
+      assignedFamilyId: fam?.id || null,
+      createdAt: now,
+    })
+  })
+  await batch.commit()
+  return items.length
+}

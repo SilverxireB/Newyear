@@ -3,12 +3,24 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDocs,
   onSnapshot,
   orderBy,
   query,
   serverTimestamp,
+  writeBatch,
 } from 'firebase/firestore'
 import { db } from '../firebase'
+
+// Tüm masrafları sil (yalnızca yönetici — yeni yıla sıfırdan başlamak için).
+export async function clearAllExpenses() {
+  const snap = await getDocs(collection(db, 'expenses'))
+  if (snap.empty) return 0
+  const batch = writeBatch(db)
+  snap.docs.forEach((d) => batch.delete(d.ref))
+  await batch.commit()
+  return snap.size
+}
 
 export async function addExpense({ title, amount, familyId, paidByUid, paidByName, category }) {
   await addDoc(collection(db, 'expenses'), {
