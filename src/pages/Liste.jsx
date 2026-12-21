@@ -172,29 +172,33 @@ function BringView({ items, families, user, profile }) {
   const pool = bring.filter((i) => !i.assignedFamilyId)
   const famItems = (fid) => bring.filter((i) => i.assignedFamilyId === fid)
 
+  // Şablondan henüz listede olmayan maddeler (ada göre, çift kayıt olmaz).
+  const missing = BRING_TEMPLATE.filter(
+    (t) =>
+      !bring.some(
+        (b) => (b.title || '').toLocaleLowerCase('tr') === t.title.toLocaleLowerCase('tr'),
+      ),
+  )
+
   return (
     <div className="space-y-4">
       <AddBar type="bring" user={user} profile={profile} />
+
+      {missing.length > 0 && (
+        <button
+          onClick={() =>
+            bulkAddBring({ items: missing, families, uid: user.uid, name: profile.name })
+          }
+          className="btn-gold w-full py-2.5 text-sm"
+        >
+          🧾 Hazır listedeki eksikleri ekle ({missing.length} madde, ailelere atanmış)
+        </button>
+      )}
 
       {bring.length === 0 ? (
         <div className="card p-8 text-center text-slate-400">
           <div className="text-4xl mb-2">🎁</div>
           Henüz getirilecek bir şey yok. Yukarıdan ekle — sonra aileler havuzdan üstlenir.
-          <div className="mt-4">
-            <button
-              onClick={() =>
-                bulkAddBring({
-                  items: BRING_TEMPLATE,
-                  families,
-                  uid: user.uid,
-                  name: profile.name,
-                })
-              }
-              className="btn-gold"
-            >
-              🧾 Hazır listeyi yükle ({BRING_TEMPLATE.length} madde, ailelere atanmış)
-            </button>
-          </div>
         </div>
       ) : (
         <>
