@@ -11,10 +11,30 @@ export function subscribeKehanet(cb, onError) {
   )
 }
 
-// Vercel istek sınırı 4,5 MB: üç fotoğraf bunun rahatça altında kalsın diye küçültülür.
-async function toBase64(file) {
-  const blob = await compressImage(file, 1280, 0.82)
-  if (!blob) throw new Error('Fotoğraf okunamadı, başka bir fotoğraf dene.')
+// Seçilen fotoğrafı hemen okuyup küçük bir JPEG'e çevirir (Vercel istek sınırı 4,5 MB).
+// Dosyayı baştan belleğe almak şart: Android'de seçim sonradan okunamaz hale gelebiliyor.
+// Telefonların HEIC formatını Chrome açamaz; o zaman çevirici yalnızca gerektiğinde indirilir.
+export async function preparePhoto(file) {
+  let raw
+  try {
+    raw = new Blob([await file.arrayBuffer()], { type: file.type })
+  } catch {
+    throw new Error('Fotoğraf telefondan okunamadı. Önce telefona indir ya da kamerayla yeniden çek.')
+  }
+  let out = await compressImage(raw, 1280, 0.82)
+  if (!out) {
+    try {
+      const { heicTo } = await import('heic-to')
+      out = await compressImage(await heicTo({ blob: raw, type: 'image/jpeg', quality: 0.9 }), 1280, 0.82)
+    } catch (e) {
+      console.error('foto', file.type, file.size, e)
+    }
+  }
+  if (!out) throw new Error(`Bu fotoğraf açılamadı (${file.type || 'bilinmeyen format'}). Ekran görüntüsünü alıp onu seçebilirsin.`)
+  return out
+}
+
+function toBase64(blob) {
   return new Promise((resolve, reject) => {
     const r = new FileReader()
     r.onload = () => resolve(r.result.split(',')[1])

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext.jsx'
 import { subscribeUsers } from '../lib/users.js'
-import { askFal, removeKehanet, subscribeKehanet } from '../lib/kehanet.js'
+import { askFal, preparePhoto, removeKehanet, subscribeKehanet } from '../lib/kehanet.js'
 import { dealSpread, POSITIONS, TAROT_BY_ID, TOPICS } from '../data/tarot.js'
 
 const TYPES = [
@@ -21,7 +21,7 @@ export default function Kehanet() {
   const [note, setNote] = useState('')
   const [spread, setSpread] = useState(() => dealSpread(21))
   const [picked, setPicked] = useState([]) // seçilen kartların dizilimdeki sırası
-  const [shots, setShots] = useState([null, null, null]) // {file, url}
+  const [shots, setShots] = useState([null, null, null]) // null | 'wait' | {file, url}
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -39,15 +39,25 @@ export default function Kehanet() {
     setPicked([])
   }
 
-  const setShot = (i, file) => {
+  const setShot = async (i, input) => {
+    const file = input.files?.[0]
     if (!file) return
-    setShots((s) => {
-      if (s[i]) URL.revokeObjectURL(s[i].url)
-      return s.map((x, j) => (j === i ? { file, url: URL.createObjectURL(file) } : x))
-    })
+    const put = (v) => setShots((s) => s.map((x, j) => (j === i ? v : x)))
+    if (shots[i]?.url) URL.revokeObjectURL(shots[i].url)
+    setError('')
+    put('wait')
+    try {
+      const jpeg = await preparePhoto(file)
+      put({ file: jpeg, url: URL.createObjectURL(jpeg) })
+    } catch (err) {
+      put(null)
+      setError(err.message)
+    } finally {
+      input.value = '' // aynı fotoğraf yeniden seçilebilsin
+    }
   }
 
-  const ready = name.trim() && (type === 'tarot' ? picked.length === 3 : shots.every(Boolean))
+  const ready = name.trim() && (type === 'tarot' ? picked.length === 3 : shots.every((s) => s?.url))
 
   const submit = async (e) => {
     e.preventDefault()
@@ -143,7 +153,9 @@ export default function Kehanet() {
               {SHOTS.map((label, i) => (
                 <label key={label} className="cursor-pointer text-center">
                   <span className="relative aspect-square rounded-xl border border-dashed border-white/20 bg-night-900/60 grid place-items-center overflow-hidden focus-within:ring-2 focus-within:ring-gold-400">
-                    {shots[i] ? (
+                    {shots[i] === 'wait' ? (
+                      <span className="text-xs text-slate-400 animate-pulse">Açılıyor…</span>
+                    ) : shots[i] ? (
                       <img src={shots[i].url} alt="" className="absolute inset-0 w-full h-full object-cover" />
                     ) : (
                       <span className="text-3xl">{i === 2 ? '🍽️' : '☕'}</span>
@@ -151,12 +163,9 @@ export default function Kehanet() {
                     <input
                       type="file"
                       accept="image/*"
-                      disabled={busy}
+                      disabled={busy || shots[i] === 'wait'}
                       className="sr-only"
-                      onChange={(e) => {
-                        setShot(i, e.target.files?.[0])
-                        e.target.value = ''
-                      }}
+                      onChange={(e) => setShot(i, e.target)}
                     />
                   </span>
                   <span className="mt-1.5 block text-[11px] text-slate-400">{label}</span>
