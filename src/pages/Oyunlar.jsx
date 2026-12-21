@@ -4,6 +4,8 @@ const GAMES = [
   { to: '/tombala', icon: '🎱', title: 'Tombala', sub: 'Canlı çekiliş, kartlı & bahisli' },
   { to: '/tabu', icon: '🃏', title: 'Tabu', sub: 'Anlat, tahmin ettir — takım takım' },
   { to: '/vampir', icon: '🧛', title: 'Vampir Köylü', sub: 'Gizli rol dağıtımı' },
+  { to: '/gorevler', icon: '📸', title: 'Foto Görev', sub: 'Challenge yap, fotoğrafla, oyla' },
+  { to: '/oduller', icon: '🏆', title: 'Gecenin Ödülleri', sub: 'Oyla: en iyi kıyafet, gecenin espirisi…' },
 ]
 
 export default function Oyunlar() {

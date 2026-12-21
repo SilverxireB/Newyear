@@ -34,7 +34,7 @@ function shuffle(arr) {
 
 export default function Tabu() {
   useWakeLock()
-  const { user } = useAuth()
+  const { user, admin } = useAuth()
   const [game, setGame] = useState(null)
   const [settings, setSettings] = useState({ tabuAdminOnly: false })
   const [timeLeft, setTimeLeft] = useState(60)
@@ -58,8 +58,8 @@ export default function Tabu() {
   }, [])
 
   const isNarrator = game?.startedBy === user?.uid
-  const canStart = !settings.tabuAdminOnly || user?.role === 'admin'
-  const isAdmin = user?.role === 'admin'
+  const canStart = !settings.tabuAdminOnly || admin
+  const isAdmin = admin
 
   // Sayaç Mantığı
   useEffect(() => {
