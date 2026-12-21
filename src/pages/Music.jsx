@@ -8,6 +8,7 @@ import {
   recordPlay,
   removeFromQueue,
   requestSeek,
+  searchYouTube,
   setPlaying,
   SKIP_THRESHOLD,
   clearSkipVotes,
@@ -39,6 +40,9 @@ export default function Music() {
   const [isPlayer, setIsPlayer] = useState(false)
   const [input, setInput] = useState('')
   const [adding, setAdding] = useState(false)
+  const [results, setResults] = useState(null) // arama sonuçları (null = kapalı)
+  const [added, setAdded] = useState([]) // bu aramadan kuyruğa eklenen videoId'ler
+  const [searchError, setSearchError] = useState('')
   const [qError, setQError] = useState('')
   const [pos, setPos] = useState({ t: 0, dur: 0 }) // çalan cihazın canlı konumu
   const [, setTick] = useState(0) // saniyede bir yeniden çiz (ilerleme çubuğu)
@@ -122,8 +126,42 @@ export default function Music() {
     [history],
   )
 
-  const add = async (url) => {
-    const raw = url ?? input
+  // Kutuya link de şarkı adı da yazılabilir.
+  const submit = async () => {
+    const text = input.trim()
+    if (!text || adding) return
+    const link = text.match(/(https?:\/\/|(www\.|m\.|music\.)?youtu\.?be)\S+/i)?.[0]
+    if (link) return add(/^https?:/i.test(link) ? link : `https://${link}`)
+    setAdding(true)
+    setSearchError('')
+    setResults(null)
+    setAdded([])
+    try {
+      setResults(await searchYouTube(text))
+    } catch (err) {
+      setSearchError(err.message)
+    } finally {
+      setAdding(false)
+    }
+  }
+
+  const addResult = async ({ videoId, title, thumbnail, author }) => {
+    setAdded((a) => [...a, videoId])
+    setSearchError('')
+    try {
+      await addToQueue({ videoId, title, thumbnail, author, uid, name: profile?.name })
+    } catch (err) {
+      setAdded((a) => a.filter((x) => x !== videoId))
+      setSearchError(`Eklenemedi: ${err?.code || err?.message}`)
+    }
+  }
+
+  const closeResults = () => {
+    setResults(null)
+    setInput('')
+  }
+
+  const add = async (raw) => {
     const videoId = parseYouTube(raw)
     if (!videoId) {
       alert('Tek şarkı linki yapıştır (YouTube ya da YouTube Music). Liste/playlist linki değil.')
@@ -193,19 +231,58 @@ export default function Music() {
         <div className="flex gap-2">
           <input
             className="input py-2.5 flex-1"
-            placeholder="YouTube / YT Music linki yapıştır…"
+            placeholder="Şarkı adı yaz ya da link yapıştır…"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && add()}
-            inputMode="url"
+            onKeyDown={(e) => e.key === 'Enter' && submit()}
+            enterKeyHint="search"
           />
-          <button onClick={() => add()} disabled={adding} className="btn-gold px-4 text-sm shrink-0">
-            {adding ? '…' : 'Ekle'}
+          <button onClick={submit} disabled={adding || !input.trim()} className="btn-gold px-4 text-sm shrink-0">
+            {adding ? '…' : /youtu\.?be|https?:/i.test(input) ? 'Ekle' : 'Ara'}
           </button>
         </div>
         <p className="text-[11px] text-slate-500">
-          Tek şarkı linki ekle — liste/playlist paylaşırsan sadece o an açık olan şarkı eklenir.
+          Örn: “Tarkan Kuzu Kuzu”. Playlist linki yapıştırırsan sadece açık olan şarkı eklenir.
         </p>
+        {searchError && <p className="text-sm text-rose-400" role="alert">{searchError}</p>}
+        {results && (
+          <div className="pt-1">
+            <div className="flex items-center justify-between text-xs text-slate-400">
+              <span>{results.length ? 'Dokun, kuyruğa eklensin' : 'Sonuç çıkmadı, başka türlü yaz.'}</span>
+              <button onClick={closeResults} className="py-2 pl-4 text-slate-300">Kapat</button>
+            </div>
+            <ul className="divide-y divide-white/5">
+              {results.map((r) => {
+                const done = added.includes(r.videoId)
+                return (
+                  <li key={r.videoId}>
+                    <button
+                      onClick={() => addResult(r)}
+                      disabled={done}
+                      className="w-full flex items-center gap-3 py-2 text-left active:bg-white/5"
+                    >
+                      <span className="relative shrink-0">
+                        <img src={r.thumbnail} alt="" className="w-20 aspect-video rounded-lg object-cover bg-white/5" />
+                        {r.duration > 0 && (
+                          <span className="absolute bottom-0.5 right-0.5 rounded bg-black/80 px-1 text-[10px] tabular-nums">
+                            {r.duration >= 3600 ? `${Math.floor(r.duration / 3600)} sa ${Math.floor((r.duration % 3600) / 60)} dk` : fmt(r.duration)}
+                          </span>
+                        )}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-semibold line-clamp-2">{r.title}</span>
+                        <span className="block text-xs text-slate-400 truncate">{r.author}</span>
+                      </span>
+                      <span className={`shrink-0 text-xs font-bold ${done ? 'text-emerald-300' : 'text-gold-300'}`}>
+                        {done ? '✓ Eklendi' : '+ Ekle'}
+                      </span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+        )}
       </div>
 
       {/* Şimdi çalıyor — müzik kartı */}

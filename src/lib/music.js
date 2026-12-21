@@ -10,7 +10,7 @@ import {
   setDoc,
   updateDoc,
 } from 'firebase/firestore'
-import { db } from '../firebase'
+import { auth, db } from '../firebase'
 
 // Ortak müzik kuyruğu: FIFO. Sıradaki her zaman kuyruğun ilk elemanı.
 // Sıralama istemci tarafında yapılır (serverTimestamp pending durumunda
@@ -222,4 +222,16 @@ export function loadYouTubeApi() {
     document.head.appendChild(tag)
   })
   return ytApiPromise
+}
+
+// Yazıyla arama (sunucu: api/youtube.js). Sonuç: [{videoId, title, author, thumbnail, duration}]
+export async function searchYouTube(q) {
+  const res = await fetch('/api/youtube', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await auth.currentUser.getIdToken()}` },
+    body: JSON.stringify({ uid: auth.currentUser.uid, q }),
+  })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok || !data.results) throw new Error(data.error || 'Arama çalışmadı, tekrar dene.')
+  return data.results
 }

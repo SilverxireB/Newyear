@@ -1,10 +1,9 @@
 import Anthropic from '@anthropic-ai/sdk'
+import { credentials, DOCS, memberProblem } from './_member.js'
 import { POSITIONS, TAROT_BY_ID, TOPICS } from '../src/data/tarot.js'
 
 // Tarot ve kahve falı bakar. Kahve fotoğrafları saklanmaz, yalnızca yoruma gönderilir.
 // ANTHROPIC_API_KEY yalnızca Vercel ortam değişkenindedir.
-const PROJECT = 'newyear-e7616'
-const DOCS = `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents`
 const DAILY_LIMIT = 10
 
 const SYSTEM = `Usta bir falcısın: tarot ve Türk kahvesi falı bakıyorsun. Karşındakiler 35-40 yaşlarında, beyaz yaka çalışan, evli ya da uzun ilişkisi olan, birbirini yıllardır tanıyan bir arkadaş grubu.
@@ -33,9 +32,10 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Yalnızca POST.' })
   if (!process.env.ANTHROPIC_API_KEY) return res.status(500).json({ error: 'AI anahtarı tanımlı değil.' })
 
-  const token = (req.headers.authorization || '').replace(/^Bearer /, '')
-  const { uid, type, name, topic, note, cards, photos } = req.body || {}
-  if (!token || !/^[\w-]{1,128}$/.test(uid || '')) return res.status(401).json({ error: 'Giriş yapmalısın.' })
+  const who = credentials(req)
+  if (!who) return res.status(401).json({ error: 'Giriş yapmalısın.' })
+  const { uid, auth } = who
+  const { type, name, topic, note, cards, photos } = req.body || {}
   if (!clean(name, 60)) return res.status(400).json({ error: 'İsim yaz.' })
   const cardsOk =
     Array.isArray(cards) &&
@@ -47,16 +47,9 @@ export default async function handler(req, res) {
   if (type === 'tarot' ? !cardsOk : type === 'kahve' ? !photosOk : true)
     return res.status(400).json({ error: type === 'kahve' ? 'Üç fotoğraf da gerekli.' : 'Üç kart seç.' })
 
-  const auth = { Authorization: `Bearer ${token}` }
   try {
-    // Token'ı Firestore doğrular. Kendi rol dokümanı yalnızca sahibine açık olduğundan
-    // bu okuma uid'in gerçekten token sahibine ait olduğunu kanıtlar (yoksa 404, başkasıysa 403).
-    const own = await fetch(`${DOCS}/vampir/current/roles/${uid}`, { headers: auth })
-    if (own.status !== 200 && own.status !== 404) return res.status(401).json({ error: 'Oturum doğrulanamadı, tekrar giriş yap.' })
-
-    const prof = await fetch(`${DOCS}/users/${uid}`, { headers: auth })
-    const familyId = prof.ok && (await prof.json()).fields?.familyId?.stringValue
-    if (!familyId) return res.status(403).json({ error: 'Önce yöneticinin seni bir aileye eklemesi gerekiyor.' })
+    const problem = await memberProblem(who)
+    if (problem) return res.status(problem.status).json({ error: problem.error })
 
     const q = await fetch(`${DOCS}:runQuery`, {
       method: 'POST',
