@@ -29,6 +29,7 @@
 - **Splash:** sinematik açılış (halka+logo+kıvılcım+harf harf başlık). Zorunlu min bekleme (eski `minWait`) KALDIRILDI — splash sadece `loading` sürerken görünür (App.jsx). Geri ekleme.
 
 ## Bilinen tuzaklar
+- Müzik arka plan: Chrome'un PAUSED haberi `document.hidden` olmadan önce gelebilir; `resumeIfHidden` gecikmeli kontrollerini kaldırma. Kullanıcı müziğin SİTEDE çalmasını istiyor (atlama/oylama/senkron), YouTube uygulamasına yönlendirme önerme
 - Firestore'da owner-only read olan koleksiyonda `getDocs` çekme → permission hatası
 - Kullanıcı bazen başka AI ile de geliştiriyor: işe başlamadan `git fetch` + remote ile senkron ol
 - Ekran görüntüleri token yakıyor; kısa ve öz çalış, gereksiz dosya okuma

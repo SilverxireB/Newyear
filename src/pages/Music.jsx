@@ -552,6 +552,14 @@ function PlayerEngine({ now, isPlaying, onEnded, onCredit, onPlay, onPause, onNe
   // Ekranı uyanık tut → çalan cihazda müzik kesilmesin.
   useWakeLock(true)
 
+  // Sayfa arka plandayken müzik sustuysa (ve kimse duraklatmadıysa) yeniden başlat.
+  const resumeIfHidden = () => {
+    const p = playerRef.current
+    if (!document.hidden || !isPlayingRef.current || !nowRef.current || !p?.getPlayerState) return
+    const { PLAYING, BUFFERING, ENDED } = window.YT.PlayerState
+    if (![PLAYING, BUFFERING, ENDED].includes(p.getPlayerState())) p.playVideo()
+  }
+
   // Oynatıcıyı bir kez oluştur + her saniye ilerlemeyi kontrol et (2/3 → puan).
   useEffect(() => {
     let cancelled = false
@@ -612,17 +620,12 @@ function PlayerEngine({ now, isPlaying, onEnded, onCredit, onPlay, onPause, onNe
               onEndedRef.current?.()
               return
             }
-            // Yalnızca sekme ARKA PLANDAYKEN otomatik duraklamayı geri al
-            // (ön planda iOS'un engellemesiyle çakışmasın, sarma titremesin).
-            if (e.data === YT.PlayerState.PAUSED && isPlayingRef.current && document.hidden) {
-              const p = playerRef.current
-              if (p && p.playVideo) {
-                try {
-                  p.playVideo()
-                } catch {
-                  // yoksay
-                }
-              }
+            // Tarayıcı arka plana geçerken müziği kendi duraklatır. PAUSED haberi sayfa
+            // "gizli" sayılmadan ÖNCE de gelebilir; o yüzden kısa süre sonra bir daha bak.
+            // (Ön planda karışma: iOS engeli ve sarma titremesi.)
+            if (e.data === YT.PlayerState.PAUSED) {
+              resumeIfHidden()
+              setTimeout(resumeIfHidden, 400)
             }
           },
         },
@@ -707,8 +710,15 @@ function PlayerEngine({ now, isPlaying, onEnded, onCredit, onPlay, onPause, onNe
 
   // Sekmeye dönünce çalması gerekiyorsa devam ettir.
   useEffect(() => {
+    let timers = []
     const onVis = () => {
-      if (document.visibilityState !== 'visible') return
+      timers.forEach(clearTimeout)
+      timers = []
+      if (document.hidden) {
+        // Arka plana geçiş anında duraklama gecikmeli gelebilir: birkaç kez kontrol et.
+        timers = [100, 500, 1200, 2500, 5000].map((ms) => setTimeout(resumeIfHidden, ms))
+        return
+      }
       const p = playerRef.current
       if (p && p.playVideo && isPlayingRef.current) {
         try {
@@ -719,7 +729,10 @@ function PlayerEngine({ now, isPlaying, onEnded, onCredit, onPlay, onPause, onNe
       }
     }
     document.addEventListener('visibilitychange', onVis)
-    return () => document.removeEventListener('visibilitychange', onVis)
+    return () => {
+      timers.forEach(clearTimeout)
+      document.removeEventListener('visibilitychange', onVis)
+    }
   }, [])
 
   // Medya oturumu: bildirim / kilit ekranı kontrolleri + arka planda çalma.
