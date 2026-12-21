@@ -388,10 +388,11 @@ export default function Music() {
 
         {now && isPlayer && (
           <p className="text-[11px] text-slate-500 text-center">
-            Çalan telefon değişirse eskisinde bu düğmeyi kapat.
+            iPhone'da ses gelmezse bir kez <b>▶️ Devam</b>'a dokun (Safari sesi ilk dokunuşla başlatır).
           </p>
         )}
 
+        {/* Gizli oynatıcı: video görünmez, sadece ses. */}
         {now && isPlayer && (
           <PlayerEngine
             now={now}
@@ -551,14 +552,6 @@ function PlayerEngine({ now, isPlaying, onEnded, onCredit, onPlay, onPause, onNe
   // Ekranı uyanık tut → çalan cihazda müzik kesilmesin.
   useWakeLock(true)
 
-  // Sayfa arka plandayken müzik sustuysa (ve kimse duraklatmadıysa) yeniden başlat.
-  const resumeIfHidden = () => {
-    const p = playerRef.current
-    if (!document.hidden || !isPlayingRef.current || !nowRef.current || !p?.getPlayerState) return
-    const { PLAYING, BUFFERING, ENDED } = window.YT.PlayerState
-    if (![PLAYING, BUFFERING, ENDED].includes(p.getPlayerState())) p.playVideo()
-  }
-
   // Oynatıcıyı bir kez oluştur + her saniye ilerlemeyi kontrol et (2/3 → puan).
   useEffect(() => {
     let cancelled = false
@@ -568,7 +561,7 @@ function PlayerEngine({ now, isPlaying, onEnded, onCredit, onPlay, onPause, onNe
       playerRef.current = new YT.Player(hostRef.current, {
         width: '320',
         height: '180',
-        playerVars: { playsinline: 1, rel: 0 },
+        playerVars: { autoplay: 1, playsinline: 1, rel: 0 },
         events: {
           onReady: (e) => {
             currentIdRef.current = nowRef.current?.videoId || null
@@ -600,10 +593,18 @@ function PlayerEngine({ now, isPlaying, onEnded, onCredit, onPlay, onPause, onNe
                 }
               },
             }
-            // İlk şarkıyı KENDİLİĞİNDEN başlatma: Android Chrome arka planda çalmaya ancak
-            // kullanıcı videonun içindeki ▶️'ye dokunup başlattıysa izin veriyor.
-            if (nowRef.current) e.target.cueVideoById(nowRef.current.videoId)
-            onPauseRef.current?.()
+            if (nowRef.current) e.target.loadVideoById(nowRef.current.videoId)
+            // iOS ilk otomatik oynatmayı engellerse durumu 'duraklatıldı'ya çek
+            // (kullanıcı ▶️ Devam'a bir kez dokununca ses başlar).
+            setTimeout(() => {
+              const p = playerRef.current
+              if (!p || !p.getPlayerState) return
+              const st = p.getPlayerState()
+              const YT = window.YT
+              if (isPlayingRef.current && st !== YT.PlayerState.PLAYING && st !== YT.PlayerState.BUFFERING) {
+                onPauseRef.current?.()
+              }
+            }, 1500)
           },
           onStateChange: (e) => {
             const YT = window.YT
@@ -611,14 +612,17 @@ function PlayerEngine({ now, isPlaying, onEnded, onCredit, onPlay, onPause, onNe
               onEndedRef.current?.()
               return
             }
-            // Videonun üstünden başlatma/durdurma tüm cihazlara yansısın.
-            if (e.data === YT.PlayerState.PLAYING && !isPlayingRef.current) onPlayRef.current?.()
-            if (e.data === YT.PlayerState.PAUSED) {
-              // Arka plana geçişteki duraklama da buraya düşer; bekleyip ön planda mıyız diye bak.
-              setTimeout(() => {
-                if (!document.hidden && isPlayingRef.current && playerRef.current?.getPlayerState?.() === YT.PlayerState.PAUSED)
-                  onPauseRef.current?.()
-              }, 700)
+            // Yalnızca sekme ARKA PLANDAYKEN otomatik duraklamayı geri al
+            // (ön planda iOS'un engellemesiyle çakışmasın, sarma titremesin).
+            if (e.data === YT.PlayerState.PAUSED && isPlayingRef.current && document.hidden) {
+              const p = playerRef.current
+              if (p && p.playVideo) {
+                try {
+                  p.playVideo()
+                } catch {
+                  // yoksay
+                }
+              }
             }
           },
         },
@@ -703,15 +707,8 @@ function PlayerEngine({ now, isPlaying, onEnded, onCredit, onPlay, onPause, onNe
 
   // Sekmeye dönünce çalması gerekiyorsa devam ettir.
   useEffect(() => {
-    let timers = []
     const onVis = () => {
-      timers.forEach(clearTimeout)
-      timers = []
-      if (document.hidden) {
-        // Arka plana geçiş anında duraklama gecikmeli gelebilir: birkaç kez kontrol et.
-        timers = [100, 500, 1200, 2500, 5000].map((ms) => setTimeout(resumeIfHidden, ms))
-        return
-      }
+      if (document.visibilityState !== 'visible') return
       const p = playerRef.current
       if (p && p.playVideo && isPlayingRef.current) {
         try {
@@ -722,10 +719,7 @@ function PlayerEngine({ now, isPlaying, onEnded, onCredit, onPlay, onPause, onNe
       }
     }
     document.addEventListener('visibilitychange', onVis)
-    return () => {
-      timers.forEach(clearTimeout)
-      document.removeEventListener('visibilitychange', onVis)
-    }
+    return () => document.removeEventListener('visibilitychange', onVis)
   }, [])
 
   // Medya oturumu: bildirim / kilit ekranı kontrolleri + arka planda çalma.
@@ -774,14 +768,10 @@ function PlayerEngine({ now, isPlaying, onEnded, onCredit, onPlay, onPause, onNe
     }
   }, [])
 
+  // Ekran dışında ama gerçek boyutta render → ses kesintisiz, video görünmez.
   return (
-    <div className="space-y-2">
-      <div className="aspect-video w-full overflow-hidden rounded-xl bg-black [&>iframe]:w-full [&>iframe]:h-full">
-        <div ref={hostRef} />
-      </div>
-      <p className="text-xs text-slate-400">
-        Arka planda da çalması için şarkıyı <b className="text-gold-300">videonun üstündeki ▶️</b> ile başlat.
-      </p>
+    <div aria-hidden="true" style={{ position: 'fixed', left: -9999, top: 0, width: 320, height: 180, opacity: 0, pointerEvents: 'none' }}>
+      <div ref={hostRef} />
     </div>
   )
 }
