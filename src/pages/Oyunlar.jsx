@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 
 const GAMES = [
-  { to: '/kehanet', icon: '🔮', title: 'Yılbaşı Kahini', sub: 'Yapay zekâdan kehanet & kadeh konuşması' },
+  { to: '/kehanet', icon: '🔮', title: 'Fal Köşesi', sub: 'Tarot seç ya da kahve falına baktır' },
   { to: '/tombala', icon: '🎱', title: 'Tombala', sub: 'Canlı çekiliş, kartlı & bahisli' },
   { to: '/tabu', icon: '🃏', title: 'Tabu', sub: 'Anlat, tahmin ettir — takım takım' },
   { to: '/vampir', icon: '🧛', title: 'Vampir Köylü', sub: 'Gizli rol dağıtımı' },

@@ -1,5 +1,5 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "functions": { "api/kehanet.js": { "maxDuration": 60 } },
+  "functions": { "api/kehanet.js": { "maxDuration": 120 } },
   "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }]
 }
