@@ -17,6 +17,7 @@ import Oyunlar from './pages/Oyunlar.jsx'
 import Tombala from './pages/Tombala.jsx'
 import Tabu from './pages/Tabu.jsx'
 import Vampir from './pages/Vampir.jsx'
+import Kehanet from './pages/Kehanet.jsx'
 import Admin from './pages/Admin.jsx'
 
 export default function App() {
@@ -35,6 +36,7 @@ export default function App() {
         <Route path="/muzik" element={<Music />} />
         <Route path="/getir" element={<Errands />} />
         <Route path="/oduller" element={<Awards />} />
+        <Route path="/kehanet" element={<Kehanet />} />
         <Route path="/gorevler" element={<PhotoMissions />} />
         <Route path="/masraf" element={<Expenses />} />
         <Route path="/liste" element={<Liste />} />
