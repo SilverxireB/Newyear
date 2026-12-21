@@ -85,7 +85,6 @@ export const BRING_TEMPLATE = [
   { title: 'Börek', family: 'Baharözü' },
   { title: 'Zeytinyağı', family: 'Baharözü' },
   { title: 'Kokteyl shaker', family: 'Baharözü' },
-  { title: 'Kahve makinesi + ısıtıcı', family: 'Baharözü' },
   { title: 'Pasta', family: 'Baharözü' },
   { title: 'Mantı', family: 'Baharözü' },
 
