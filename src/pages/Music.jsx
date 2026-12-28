@@ -369,8 +369,6 @@ export default function Music() {
         {notice && <p className="text-xs text-amber-300 text-center" role="status">{notice}</p>}
       </section>
 
-      {lib && <ReadyList sections={sections} queued={queued} busyKey={picking} onPick={pickSong} />}
-
       {/* Sırada */}
       <section className="space-y-2">
         <div className="flex items-center justify-between px-1">
@@ -470,6 +468,8 @@ export default function Music() {
           </ul>
         </section>
       )}
+
+      {lib && <ReadyList sections={sections} queued={queued} busyKey={picking} onPick={pickSong} />}
 
       <style>{`
         .eq { display: flex; align-items: flex-end; gap: 2px; height: 18px; }
