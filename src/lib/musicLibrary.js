@@ -1,6 +1,6 @@
 import { deleteField, doc, onSnapshot, setDoc } from 'firebase/firestore'
 import { auth, db } from '../firebase'
-import { SONG_PICKS } from '../data/songPicks.js'
+import { DEFAULT_LISTS, SONG_PICKS } from '../data/songPicks.js'
 import { searchYouTube } from './music.js'
 
 // Tek doküman: { lists: {playlistId: {title, songs}}, picks: {"Sanatçı - Şarkı": song} }
@@ -30,6 +30,9 @@ export function librarySections(lib) {
   }))
   return [...imported, ...picks]
 }
+
+// Kaldırılan liste (dropped) bir daha kendiliğinden gelmesin.
+export const pendingLists = (lib) => DEFAULT_LISTS.filter((id) => !lib.lists[id] && !lib.dropped?.[id])
 
 export const pendingPicks = (lib) => SONG_PICKS.flatMap((c) => c.songs).filter((n) => !lib.picks[n])
 
@@ -91,4 +94,4 @@ export async function importPlaylist(input) {
   return data
 }
 
-export const removePlaylist = (id) => setDoc(LIB(), { lists: { [id]: deleteField() } }, { merge: true })
+export const removePlaylist = (id) => setDoc(LIB(), { lists: { [id]: deleteField() }, dropped: { [id]: true } }, { merge: true })

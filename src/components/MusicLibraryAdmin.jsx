@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { importPlaylist, pendingPicks, removePlaylist, resolvePick, subscribeLibrary } from '../lib/musicLibrary.js'
+import { importPlaylist, pendingLists, pendingPicks, removePlaylist, resolvePick, subscribeLibrary } from '../lib/musicLibrary.js'
 import { SONG_PICKS } from '../data/songPicks.js'
 
-const BATCH = 50 // bir basışta en çok bu kadar arama hakkı harca (günlük hak ~100)
+const BATCH = 70 // bir basışta en çok bu kadar arama hakkı harca (günlük hak ~100)
 const TOTAL = SONG_PICKS.reduce((n, c) => n + c.songs.length, 0)
 
 export default function MusicLibraryAdmin() {
@@ -23,6 +23,7 @@ export default function MusicLibraryAdmin() {
   }, [])
   if (!lib) return null
   const left = pendingPicks(lib)
+  const lists = pendingLists(lib)
 
   const addList = async () => {
     setBusy('list')
@@ -43,7 +44,17 @@ export default function MusicLibraryAdmin() {
     setMsg('')
     setDone(0)
     let ok = 0
+    let listNote = ''
     try {
+      // Önce hazır çalma listesi (neredeyse hak yemez); alınamazsa şarkılara yine de devam et.
+      for (const id of lists) {
+        try {
+          const r = await importPlaylist(id)
+          listNote += ` “${r.title}” listesinden ${r.songs.length} şarkı geldi.`
+        } catch (e) {
+          listNote += ` 90’lar listesi alınamadı: ${e.message}`
+        }
+      }
       for (const name of left.slice(0, BATCH)) {
         if (!alive.current) return // sayfadan çıkıldı: hak harcamayı bırak
         try {
@@ -53,9 +64,9 @@ export default function MusicLibraryAdmin() {
         }
         setDone(++ok)
       }
-      setMsg(`✓ ${ok} şarkı hazırlandı.`)
+      setMsg(`✓ ${ok} şarkı hazırlandı.${listNote}`)
     } catch (e) {
-      setMsg(`${ok} şarkı hazırlandı, sonra durdu: ${e.message}`)
+      setMsg(`${ok} şarkı hazırlandı, sonra durdu: ${e.message}${listNote}`)
     } finally {
       setBusy('')
     }
@@ -68,6 +79,24 @@ export default function MusicLibraryAdmin() {
         <p className="text-xs text-slate-500">Buradaki şarkılar seçilince günlük arama hakkı harcanmaz.</p>
       </div>
 
+      <div className="rounded-xl bg-night-900/50 border border-white/10 p-3">
+        <div className="text-sm font-medium">{TOTAL - left.length}/{TOTAL} şarkı hazır</div>
+        {left.length + lists.length > 0 ? (
+          <>
+            <p className="mt-1 text-xs text-slate-400">
+              Günde bir kez bas, bitene kadar sayfada kal. {Math.ceil(left.length / BATCH) || 1} gün kaldı.
+            </p>
+            <button onClick={prepare} disabled={!!busy} className="btn-gold w-full mt-2 py-3">
+              {busy === 'picks' ? `Hazırlanıyor… ${done}/${Math.min(BATCH, left.length + done)}` : '✨ Şarkıları hazırla'}
+            </button>
+          </>
+        ) : (
+          <p className="mt-1 text-xs text-emerald-300">✓ Hepsi hazır, yapacak bir şey yok.</p>
+        )}
+      </div>
+      {msg && <p className="text-sm text-slate-200" role="status">{msg}</p>}
+
+      <p className="text-xs text-slate-400">İstersen başka bir YouTube listesi de ekle:</p>
       <div className="flex gap-2">
         <input
           className="input py-2.5 flex-1"
@@ -93,21 +122,6 @@ export default function MusicLibraryAdmin() {
           </button>
         </div>
       ))}
-
-      <div className="rounded-xl bg-night-900/50 border border-white/10 p-3">
-        <div className="text-sm font-medium">Seçilmiş şarkılar: {TOTAL - left.length}/{TOTAL} hazır</div>
-        {left.length > 0 && (
-          <>
-            <p className="mt-1 text-xs text-slate-400">
-              Her şarkı YouTube’da bir kez aranır, sonra hep hazır durur. Bir basışta en fazla {BATCH} arama harcar.
-            </p>
-            <button onClick={prepare} disabled={!!busy} className="btn-ghost w-full mt-2 py-2.5 text-sm">
-              {busy === 'picks' ? `Hazırlanıyor… ${done}/${Math.min(BATCH, left.length + done)}` : `${Math.min(BATCH, left.length)} şarkıyı hazırla`}
-            </button>
-          </>
-        )}
-      </div>
-      {msg && <p className="text-sm text-slate-200" role="status">{msg}</p>}
     </section>
   )
 }
