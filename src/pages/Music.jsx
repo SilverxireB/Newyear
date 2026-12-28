@@ -1,26 +1,19 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../context/AuthContext.jsx'
+import { useMusic } from '../context/MusicContext.jsx'
 import {
   addToQueue,
   fetchYouTubeMeta,
   loadYouTubeApi,
   parseYouTube,
-  recordPlay,
   removeFromQueue,
-  requestSeek,
   searchYouTube,
-  setPlaying,
   SKIP_THRESHOLD,
-  clearSkipVotes,
   skipVoteCount,
   subscribeHistory,
-  subscribeMusicState,
-  subscribeQueue,
   subscribeStats,
   toggleSkipVote,
-  updatePlayback,
 } from '../lib/music.js'
-import { useWakeLock } from '../lib/wakeLock.js'
 
 // saniye → dk:sn
 function fmt(sec) {
@@ -33,42 +26,34 @@ function fmt(sec) {
 export default function Music() {
   const { profile, user, admin } = useAuth()
   const uid = user?.uid
-  const [queue, setQueue] = useState([])
+  // Oynatıcı sayfada değil MusicContext'te yaşar: başka sayfaya geçince müzik susmaz.
+  const { queue, state, qError, isPlayer, isPlaying, pos, notice, attach, advance, onSeek, togglePlay, togglePlayerDevice } =
+    useMusic()
   const [history, setHistory] = useState([])
   const [stats, setStats] = useState([])
-  const [state, setState] = useState({ isPlaying: true })
-  const [isPlayer, setIsPlayer] = useState(false)
   const [input, setInput] = useState('')
   const [adding, setAdding] = useState(false)
   const [results, setResults] = useState(null) // arama sonuçları (null = kapalı)
   const [added, setAdded] = useState([]) // bu aramadan kuyruğa eklenen videoId'ler
   const [searchError, setSearchError] = useState('')
-  const [qError, setQError] = useState('')
-  const [pos, setPos] = useState({ t: 0, dur: 0 }) // çalan cihazın canlı konumu
   const [, setTick] = useState(0) // saniyede bir yeniden çiz (ilerleme çubuğu)
-  const seekRef = useRef(null)
-  const ctrlRef = useRef(null) // çalan oynatıcıyı doğrudan kontrol (iOS ses için gerekli)
-  const lastWriteRef = useRef(0)
 
   useEffect(() => {
-    const u1 = subscribeQueue(setQueue, (e) => setQError(e?.code || e?.message || 'okuma hatası'))
-    const u2 = subscribeMusicState(setState)
+    const u1 = attach()
     const u3 = subscribeHistory(setHistory)
     const u4 = subscribeStats(setStats)
     const clock = setInterval(() => setTick((n) => n + 1), 1000)
     loadYouTubeApi() // oynatıcı hazır olsun diye önden yükle (iOS gecikmesini azaltır)
     return () => {
       u1()
-      u2()
       u3()
       u4()
       clearInterval(clock)
     }
-  }, [])
+  }, [attach])
 
   const now = queue[0] || null
   const upNext = queue.slice(1)
-  const isPlaying = state.isPlaying !== false
 
   // İlerleme: çalan cihaz kendi canlı değerini, diğerleri yayınlanan konumu (ara değerli) kullanır.
   let curT = 0
@@ -79,46 +64,8 @@ export default function Music() {
   } else {
     curDur = state.posDur || 0
     curT = state.posT || 0
-    if (isPlaying && state.posAt) curT += (Date.now() - state.posAt) / 1000
+    if (isPlaying && state.posAt) curT += Math.max(0, (Date.now() - state.posAt) / 1000)
     if (curDur) curT = Math.min(curT, curDur)
-  }
-
-  // Çalan cihazdan konum bilgisi (çalarken 2 sn'de bir yayınla; duraklatınca yazma).
-  const onProgress = ({ t, dur }) => {
-    setPos({ t, dur })
-    if (!isPlaying) return
-    const nowMs = Date.now()
-    if (nowMs - lastWriteRef.current >= 2000) {
-      lastWriteRef.current = nowMs
-      updatePlayback({ posT: t, posDur: dur, isPlaying: true }).catch(() => {})
-    }
-  }
-
-  const onSeek = (target) => {
-    if (isPlayer) setPos((p) => ({ ...p, t: target }))
-    if (isPlayer && seekRef.current) seekRef.current(target)
-    else requestSeek(target)
-  }
-
-  // Oynat/duraklat. Çalar cihazda oynatıcıyı DOĞRUDAN (dokunuş içinde) tetikler
-  // — iOS'ta sesin başlaması için şart.
-  const togglePlay = () => {
-    const next = !isPlaying
-    if (isPlayer && ctrlRef.current) {
-      if (next) ctrlRef.current.play()
-      else ctrlRef.current.pause()
-    }
-    setPlaying(next)
-  }
-
-  // "Bu cihazda çal" — açınca aynı zamanda çalmayı da başlatır (dokunuş içinde).
-  const togglePlayerDevice = () => {
-    const on = !isPlayer
-    setIsPlayer(on)
-    if (on) {
-      setPlaying(true)
-      if (ctrlRef.current) ctrlRef.current.play() // oynatıcı hazırsa hemen başlat
-    }
   }
 
   const topSongs = useMemo(
@@ -183,14 +130,6 @@ export default function Music() {
     }
   }
 
-  // Kuyruktan çıkar (atla ya da bitti). Skor 2/3'te ayrıca sayılır.
-  const advance = async (item) => {
-    if (!item) return
-    await recordPlay(item, false) // geçmişe arşivle, çalma sayısına dokunma
-    await removeFromQueue(item.id)
-    clearSkipVotes().catch(() => {})
-  }
-
   // Atla: host/admin/kendi şarkın serbest; diğer izleyiciler için 3 oy gerekir.
   const canForceSkip = now && (isPlayer || admin || now.addedByUid === uid)
   const skipVotes = skipVoteCount(state, now?.id)
@@ -205,9 +144,6 @@ export default function Music() {
     toggleSkipVote(now.id, uid, iVotedSkip)
     if (!iVotedSkip && skipVotes + 1 >= SKIP_THRESHOLD) advance(now)
   }
-
-  // Şarkının 2/3'ü çalındığında ekleyene puan yaz (video başına bir kez).
-  const credit = (item) => recordPlay(item, true)
 
   const requeue = (item) => {
     add(item.videoId)
@@ -392,23 +328,7 @@ export default function Music() {
           </p>
         )}
 
-        {/* Gizli oynatıcı: video görünmez, sadece ses. */}
-        {now && isPlayer && (
-          <PlayerEngine
-            now={now}
-            isPlaying={isPlaying}
-            onEnded={() => advance(now)}
-            onCredit={credit}
-            onPlay={() => setPlaying(true)}
-            onPause={() => setPlaying(false)}
-            onNext={() => advance(now)}
-            onProgress={onProgress}
-            seekRef={seekRef}
-            ctrlRef={ctrlRef}
-            seekReq={state.seekReq}
-            seekReqAt={state.seekReqAt}
-          />
-        )}
+        {notice && <p className="text-xs text-amber-300 text-center" role="status">{notice}</p>}
       </section>
 
       {/* Sırada */}
@@ -521,257 +441,6 @@ export default function Music() {
         @keyframes eq { 0%, 100% { height: 5px; } 50% { height: 16px; } }
         @media (prefers-reduced-motion: reduce) { .eq i { animation: none; height: 10px; } }
       `}</style>
-    </div>
-  )
-}
-
-// YouTube ses motoru — ekran dışında, görünmez. Sadece müzik çalar.
-function PlayerEngine({ now, isPlaying, onEnded, onCredit, onPlay, onPause, onNext, onProgress, seekRef, ctrlRef, seekReq, seekReqAt }) {
-  const hostRef = useRef(null)
-  const playerRef = useRef(null)
-  const currentIdRef = useRef(null)
-  const creditedRef = useRef(null) // puan verilmiş kuyruk öğesinin id'si
-  const lastSeekRef = useRef(0)
-  const onEndedRef = useRef(onEnded)
-  const onCreditRef = useRef(onCredit)
-  const onPlayRef = useRef(onPlay)
-  const onPauseRef = useRef(onPause)
-  const onNextRef = useRef(onNext)
-  const onProgressRef = useRef(onProgress)
-  const nowRef = useRef(now)
-  const isPlayingRef = useRef(isPlaying)
-  onEndedRef.current = onEnded
-  onCreditRef.current = onCredit
-  onPlayRef.current = onPlay
-  onPauseRef.current = onPause
-  onNextRef.current = onNext
-  onProgressRef.current = onProgress
-  nowRef.current = now
-  isPlayingRef.current = isPlaying
-
-  // Ekranı uyanık tut → çalan cihazda müzik kesilmesin.
-  useWakeLock(true)
-
-  // Oynatıcıyı bir kez oluştur + her saniye ilerlemeyi kontrol et (2/3 → puan).
-  useEffect(() => {
-    let cancelled = false
-    let poll
-    loadYouTubeApi().then((YT) => {
-      if (cancelled || !hostRef.current) return
-      playerRef.current = new YT.Player(hostRef.current, {
-        width: '320',
-        height: '180',
-        playerVars: { autoplay: 1, playsinline: 1, rel: 0 },
-        events: {
-          onReady: (e) => {
-            currentIdRef.current = nowRef.current?.videoId || null
-            try {
-              e.target.setPlaybackQuality('small')
-            } catch {
-              // yoksay
-            }
-            if (seekRef) seekRef.current = (sec) => {
-              try {
-                e.target.seekTo(sec, true)
-              } catch {
-                // yoksay
-              }
-            }
-            if (ctrlRef) ctrlRef.current = {
-              play: () => {
-                try {
-                  e.target.playVideo()
-                } catch {
-                  // yoksay
-                }
-              },
-              pause: () => {
-                try {
-                  e.target.pauseVideo()
-                } catch {
-                  // yoksay
-                }
-              },
-            }
-            if (nowRef.current) e.target.loadVideoById(nowRef.current.videoId)
-            // iOS ilk otomatik oynatmayı engellerse durumu 'duraklatıldı'ya çek
-            // (kullanıcı ▶️ Devam'a bir kez dokununca ses başlar).
-            setTimeout(() => {
-              const p = playerRef.current
-              if (!p || !p.getPlayerState) return
-              const st = p.getPlayerState()
-              const YT = window.YT
-              if (isPlayingRef.current && st !== YT.PlayerState.PLAYING && st !== YT.PlayerState.BUFFERING) {
-                onPauseRef.current?.()
-              }
-            }, 1500)
-          },
-          onStateChange: (e) => {
-            const YT = window.YT
-            if (e.data === YT.PlayerState.ENDED) {
-              onEndedRef.current?.()
-              return
-            }
-            // Yalnızca sekme ARKA PLANDAYKEN otomatik duraklamayı geri al
-            // (ön planda iOS'un engellemesiyle çakışmasın, sarma titremesin).
-            if (e.data === YT.PlayerState.PAUSED && isPlayingRef.current && document.hidden) {
-              const p = playerRef.current
-              if (p && p.playVideo) {
-                try {
-                  p.playVideo()
-                } catch {
-                  // yoksay
-                }
-              }
-            }
-          },
-        },
-      })
-      poll = setInterval(() => {
-        const p = playerRef.current
-        const item = nowRef.current
-        if (!p || !p.getCurrentTime || !item) return
-        const dur = p.getDuration ? p.getDuration() : 0
-        const t = p.getCurrentTime()
-        // İlerlemeyi yayınla (çubuk için).
-        onProgressRef.current?.({ t, dur })
-        // Bildirim/kilit ekranındaki ilerleme çubuğuna gerçek konumu yaz.
-        if ('mediaSession' in navigator && navigator.mediaSession.setPositionState && dur > 0) {
-          try {
-            navigator.mediaSession.setPositionState({ duration: dur, position: Math.min(t, dur), playbackRate: 1 })
-          } catch {
-            // yoksay
-          }
-        }
-        // 2/3 → ekleyene puan (video başına bir kez).
-        if (creditedRef.current !== item.id && dur > 0 && t / dur >= 2 / 3) {
-          creditedRef.current = item.id
-          onCreditRef.current?.(item)
-        }
-      }, 1000)
-    })
-    return () => {
-      cancelled = true
-      if (poll) clearInterval(poll)
-      if (seekRef) seekRef.current = null
-      if (ctrlRef) ctrlRef.current = null
-      try {
-        playerRef.current?.destroy()
-      } catch {
-        // yoksay
-      }
-      playerRef.current = null
-    }
-  }, [])
-
-  // Başka cihazdan gelen sarma isteğini uygula.
-  useEffect(() => {
-    if (!seekReqAt || seekReqAt === lastSeekRef.current) return
-    lastSeekRef.current = seekReqAt
-    const p = playerRef.current
-    if (p && p.seekTo && typeof seekReq === 'number') {
-      try {
-        p.seekTo(seekReq, true)
-      } catch {
-        // yoksay
-      }
-    }
-  }, [seekReqAt, seekReq])
-
-  // Kuyruğun başı değişince yeni videoyu yükle.
-  useEffect(() => {
-    const p = playerRef.current
-    if (!p || !p.loadVideoById) return
-    if (!now) {
-      try {
-        p.stopVideo()
-      } catch {
-        // yoksay
-      }
-      currentIdRef.current = null
-      return
-    }
-    if (now.videoId !== currentIdRef.current) {
-      currentIdRef.current = now.videoId
-      p.loadVideoById(now.videoId)
-    }
-  }, [now?.videoId, now?.id])
-
-  // Oynat/duraklat senkronu.
-  useEffect(() => {
-    const p = playerRef.current
-    if (!p || !p.playVideo) return
-    if (isPlaying) p.playVideo()
-    else p.pauseVideo()
-  }, [isPlaying, now?.videoId])
-
-  // Sekmeye dönünce çalması gerekiyorsa devam ettir.
-  useEffect(() => {
-    const onVis = () => {
-      if (document.visibilityState !== 'visible') return
-      const p = playerRef.current
-      if (p && p.playVideo && isPlayingRef.current) {
-        try {
-          p.playVideo()
-        } catch {
-          // yoksay
-        }
-      }
-    }
-    document.addEventListener('visibilitychange', onVis)
-    return () => document.removeEventListener('visibilitychange', onVis)
-  }, [])
-
-  // Medya oturumu: bildirim / kilit ekranı kontrolleri + arka planda çalma.
-  useEffect(() => {
-    if (!('mediaSession' in navigator) || !now) return
-    try {
-      navigator.mediaSession.metadata = new window.MediaMetadata({
-        title: now.title || 'Müzik',
-        artist: now.author || 'Newyear Traitors',
-        album: 'Newyear Traitors 🎵',
-        artwork: [
-          { src: `https://img.youtube.com/vi/${now.videoId}/mqdefault.jpg`, sizes: '320x180', type: 'image/jpeg' },
-          { src: `https://img.youtube.com/vi/${now.videoId}/hqdefault.jpg`, sizes: '480x360', type: 'image/jpeg' },
-        ],
-      })
-    } catch {
-      // yoksay
-    }
-  }, [now?.videoId, now?.title])
-
-  useEffect(() => {
-    if (!('mediaSession' in navigator)) return
-    try {
-      navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused'
-    } catch {
-      // yoksay
-    }
-  }, [isPlaying])
-
-  useEffect(() => {
-    if (!('mediaSession' in navigator)) return undefined
-    const set = (action, handler) => {
-      try {
-        navigator.mediaSession.setActionHandler(action, handler)
-      } catch {
-        // desteklenmeyen aksiyon
-      }
-    }
-    set('play', () => onPlayRef.current?.())
-    set('pause', () => onPauseRef.current?.())
-    set('nexttrack', () => onNextRef.current?.())
-    return () => {
-      set('play', null)
-      set('pause', null)
-      set('nexttrack', null)
-    }
-  }, [])
-
-  // Ekran dışında ama gerçek boyutta render → ses kesintisiz, video görünmez.
-  return (
-    <div aria-hidden="true" style={{ position: 'fixed', left: -9999, top: 0, width: 320, height: 180, opacity: 0, pointerEvents: 'none' }}>
-      <div ref={hostRef} />
     </div>
   )
 }

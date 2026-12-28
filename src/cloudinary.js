@@ -6,7 +6,21 @@ export const UPLOAD_PRESET = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET || 'C
 export const isCloudinaryConfigured = Boolean(CLOUD_NAME && UPLOAD_PRESET)
 
 // İmzasız (unsigned) yükleme — tarayıcıdan doğrudan Cloudinary'ye.
+// Ücretsiz planda fotoğraf başına sınır 10 MB: daha büyüğü yüksek kalitede küçültülür.
+const MAX_BYTES = 10 * 1000 * 1000
+
 export async function uploadToCloudinary(fileOrBlob) {
+  const file =
+    fileOrBlob.size > MAX_BYTES ? (await compressImage(fileOrBlob, 4000, 0.9)) || fileOrBlob : fileOrBlob
+  try {
+    return await sendToCloudinary(file)
+  } catch {
+    await new Promise((r) => setTimeout(r, 1500)) // kısa kesintide bir kez daha dene
+    return sendToCloudinary(file)
+  }
+}
+
+async function sendToCloudinary(fileOrBlob) {
   const form = new FormData()
   form.append('file', fileOrBlob)
   form.append('upload_preset', UPLOAD_PRESET)

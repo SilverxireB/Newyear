@@ -6,6 +6,7 @@ import {
   computeSettlement,
   deleteExpense,
   formatTL,
+  parseAmount,
   subscribeExpenses,
 } from '../lib/expenses.js'
 import { clearLedger, subscribeLedger, sumLedger } from '../lib/tombala.js'
@@ -85,16 +86,19 @@ function AddExpenseForm({ user, profile }) {
   const [category, setCategory] = useState('yemek')
   const [busy, setBusy] = useState(false)
   const [open, setOpen] = useState(false)
+  const [error, setError] = useState('')
+  const parsed = parseAmount(amount)
 
   const submit = async (e) => {
     e.preventDefault()
-    const amt = parseFloat(String(amount).replace(',', '.'))
-    if (!title.trim() || !amt || amt <= 0) return
+    if (!title.trim()) return setError('Ne alındığını yaz.')
+    if (!parsed) return setError('Tutarı rakamla yaz. Örn: 1.250 ya da 1.250,50')
+    setError('')
     setBusy(true)
     try {
       await addExpense({
         title,
-        amount: amt,
+        amount: parsed,
         familyId: profile.familyId,
         paidByUid: user.uid,
         paidByName: profile.name,
@@ -104,9 +108,19 @@ function AddExpenseForm({ user, profile }) {
       setAmount('')
       setCategory('yemek')
       setOpen(false)
+    } catch {
+      setError('Eklenemedi, tekrar dene.')
     } finally {
       setBusy(false)
     }
+  }
+
+  if (!profile?.familyId) {
+    return (
+      <div className="card p-4 text-center text-sm text-slate-300">
+        Masraf eklemek için önce yöneticinin seni bir aileye eklemesi gerekiyor.
+      </div>
+    )
   }
 
   if (!open) {
@@ -138,6 +152,7 @@ function AddExpenseForm({ user, profile }) {
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
         />
+        {parsed && <p className="mt-1 text-sm font-semibold text-gold-300">{formatTL(parsed)}</p>}
       </div>
       <div>
         <label className="label">Kategori</label>
@@ -161,6 +176,7 @@ function AddExpenseForm({ user, profile }) {
       <p className="text-xs text-slate-500">
         Bu masraf <b>{profile?.name}</b> adına, ailenin kasasına yazılacak.
       </p>
+      {error && <p className="text-sm text-rose-400" role="alert">{error}</p>}
       <div className="flex gap-2 pt-1">
         <button type="button" onClick={() => setOpen(false)} className="btn-ghost flex-1">
           Vazgeç
@@ -199,15 +215,17 @@ function ExpenseList({ expenses, familyById, canDelete }) {
                     style={{ background: fam.color }}
                   />
                 )}
-                {e.paidByName} · {fam?.name || 'Aile'}
+                {e.paidByName} · {fam?.name || 'ailesi yok'}
               </div>
             </div>
             <div className="text-right">
               <div className="font-semibold tabular-nums">{formatTL(e.amount)}</div>
               {canDelete(e) && (
                 <button
-                  onClick={() => deleteExpense(e.id)}
-                  className="text-xs text-slate-500 hover:text-rose-400"
+                  onClick={() => {
+                    if (confirm(`"${e.title}" (${formatTL(e.amount)}) silinsin mi?`)) deleteExpense(e.id)
+                  }}
+                  className="-m-2 p-2 text-xs text-slate-500 hover:text-rose-400"
                 >
                   sil
                 </button>
@@ -221,9 +239,15 @@ function ExpenseList({ expenses, familyById, canDelete }) {
 }
 
 function Settlement({ settlement, familyById, hasTombala, admin }) {
-  const { total, share, transfers, perFamily } = settlement
+  const { total, unassigned, share, transfers, perFamily } = settlement
   return (
     <div className="space-y-4">
+      {unassigned > 0 && (
+        <div className="card p-3 text-sm text-amber-200 border-amber-400/40">
+          {formatTL(unassigned)} tutarında masrafın ailesi belli değil, hesaba katılmadı. O masrafı
+          silip ailesi olan biri tekrar eklesin.
+        </div>
+      )}
       <div className="card p-4 grid grid-cols-2 gap-3 text-center">
         <div>
           <div className="text-xs text-slate-400">Toplam masraf</div>

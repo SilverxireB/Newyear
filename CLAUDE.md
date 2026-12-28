@@ -34,6 +34,11 @@
 - Kullanıcı bazen başka AI ile de geliştiriyor: işe başlamadan `git fetch` + remote ile senkron ol
 - Ekran görüntüleri token yakıyor; kısa ve öz çalış, gereksiz dosya okuma
 
+- Müzik oynatıcısı `src/context/MusicContext.jsx`'te (sayfadan bağımsız, gizli). Konum 10 sn'de bir yazılır; sıklaştırma (ücretsiz Firestore kotası: günde 20 bin yazma)
+- Zamanlayıcı içinden oyun verisi okurken `gameRef` kullan (Tabu puanı eski veriden hep 0 yazılıyordu)
+- Tutar girişi `parseAmount` ile okunur ("1.250" = bin iki yüz elli); `parseFloat` kullanma
+- Tombala'da ilk numara çekilince kart seçimi kapanır; ailesi olmayan kart alamaz/masraf ekleyemez
+
 ## Firestore koleksiyonları (rules'da match var)
 users, families, expenses, tombala(+cards), listitems, photos, vampir(+roles), wishes/messages/polls, tabu, **houses**, **queue**, **music**, **history**, settings. Efekt ayarları `settings/general`'da (yeni alan = kural değişikliği GEREKMEZ, admin zaten yazıyor).
 

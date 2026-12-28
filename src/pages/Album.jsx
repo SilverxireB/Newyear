@@ -12,7 +12,8 @@ export default function Album() {
   const [pending, setPending] = useState([]) // {id,url} yükleniyor
   const [localPrev, setLocalPrev] = useState({}) // id -> blobURL (pürüzsüz geçiş için)
   const [prog, setProg] = useState({ done: 0, total: 0 })
-  const [viewer, setViewer] = useState(null)
+  const [viewer, setViewer] = useState(null) // açık fotoğrafın id'si (yeni foto gelince kaymasın)
+  const [failed, setFailed] = useState(0)
   const [selectMode, setSelectMode] = useState(false)
   const [selected, setSelected] = useState(() => new Set())
   const inputRef = useRef(null)
@@ -35,10 +36,13 @@ export default function Album() {
   }, [photoIds])
 
   const onGridMove = useCallback((e) => {
-    if (!selectModeRef.current) return
     const t = e.touches[0]
     const dx = t.clientX - start.current.x
     const dy = t.clientY - start.current.y
+    if (!selectModeRef.current) {
+      if (Math.hypot(dx, dy) > 8) clearTimeout(press.current) // kaydırıyor, uzun basma değil
+      return
+    }
     if (dir.current === null && Math.hypot(dx, dy) > 8) {
       dir.current = Math.abs(dx) > Math.abs(dy) ? 'paint' : 'scroll'
     }
@@ -81,6 +85,7 @@ export default function Album() {
         uid: user.uid, name: profile.name, familyId: profile.familyId,
       })
     } catch {
+      setFailed((n) => n + 1)
       setPending((p) => p.filter((x) => x.id !== id))
       setLocalPrev((m) => { const n = { ...m }; delete n[id]; URL.revokeObjectURL(localUrl); return n })
     }
@@ -90,12 +95,17 @@ export default function Album() {
     })
   }
 
-  const onFiles = (e) => {
+  const onFiles = async (e) => {
     const files = [...(e.target.files || [])]
     e.target.value = ''
     if (!files.length) return
     setProg((p) => ({ done: p.done, total: p.total + files.length }))
-    files.forEach(uploadOne)
+    setFailed(0)
+    // Hepsini aynı anda değil üçer üçer yükle; zayıf internette kopmasın.
+    const next = async () => {
+      while (files.length) await uploadOne(files.shift())
+    }
+    await Promise.all([next(), next(), next()])
   }
 
   const revealLoaded = (id) => {
@@ -107,12 +117,13 @@ export default function Album() {
     })
   }
 
-  const tap = (id, index) => {
+  const tap = (id) => {
     if (selectMode) {
       const n = new Set(selected); n.has(id) ? n.delete(id) : n.add(id); setSelected(n)
-    } else setViewer(index)
+    } else setViewer(id)
   }
   const onTouchStart = (e, id) => {
+    suppress.current = false
     const t = e.touches[0]
     start.current = { x: t.clientX, y: t.clientY, id }
     dir.current = null
@@ -136,6 +147,7 @@ export default function Album() {
     list.forEach((p) => deletePhoto(p.id)); exitSelect()
   }
 
+  const viewerIndex = viewer ? photos.findIndex((p) => p.id === viewer) : -1
   const pendingShow = pending.filter((p) => !photoIds.has(p.id))
   const uploadingCount = pendingShow.length
 
@@ -177,6 +189,12 @@ export default function Album() {
         </div>
       )}
 
+      {failed > 0 && (
+        <p className="card p-3 text-sm text-rose-300" role="alert">
+          {failed} fotoğraf yüklenemedi. İnternetini kontrol edip tekrar seç.
+        </p>
+      )}
+
       {photos.length === 0 && uploadingCount === 0 ? (
         <div className="card p-8 text-center text-slate-400">
           <div className="text-4xl mb-2">🖼️</div>
@@ -192,7 +210,7 @@ export default function Album() {
               </span>
             </div>
           ))}
-          {photos.map((p, index) => {
+          {photos.map((p) => {
             const sel = selected.has(p.id)
             const bg = localPrev[p.id] || cldUrl(p.publicId, 'w_24,e_blur:1000,q_1,f_auto')
             return (
@@ -201,7 +219,8 @@ export default function Album() {
                 data-pid={p.id}
                 onTouchStart={(e) => onTouchStart(e, p.id)}
                 onTouchEnd={onTouchEnd}
-                onClick={() => { if (suppress.current) { suppress.current = false; return } tap(p.id, index) }}
+                onTouchCancel={onTouchEnd}
+                onClick={() => { if (suppress.current) { suppress.current = false; return } tap(p.id) }}
                 className="relative aspect-square rounded-lg overflow-hidden bg-center bg-cover"
                 style={{ backgroundImage: `url("${bg}")` }}
               >
@@ -229,8 +248,8 @@ export default function Album() {
         </p>
       )}
 
-      {viewer !== null && (
-        <Viewer photos={photos} index={viewer} setIndex={setViewer} user={user} admin={admin} onClose={() => setViewer(null)} />
+      {viewerIndex >= 0 && (
+        <Viewer photos={photos} index={viewerIndex} setIndex={(i) => setViewer(photos[i]?.id ?? null)} user={user} admin={admin} onClose={() => setViewer(null)} />
       )}
     </div>
   )
@@ -241,13 +260,13 @@ function Viewer({ photos, index, setIndex, user, admin, onClose }) {
   const touchX = useRef(null)
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key === 'ArrowRight') setIndex((i) => Math.min(photos.length - 1, i + 1))
-      if (e.key === 'ArrowLeft') setIndex((i) => Math.max(0, i - 1))
+      if (e.key === 'ArrowRight') setIndex(Math.min(photos.length - 1, index + 1))
+      if (e.key === 'ArrowLeft') setIndex(Math.max(0, index - 1))
       if (e.key === 'Escape') onClose()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [photos.length, setIndex, onClose])
+  }, [photos.length, index, setIndex, onClose])
 
   if (!photo) return null
   const go = (d) => { const ni = index + d; if (ni >= 0 && ni < photos.length) setIndex(ni) }
@@ -281,9 +300,9 @@ function Viewer({ photos, index, setIndex, user, admin, onClose }) {
           <button
             onClick={() => {
               if (confirm('Bu fotoğraf silinsin mi?')) {
-                deletePhoto(photo.id)
                 if (photos.length <= 1) onClose()
-                else if (index >= photos.length - 1) setIndex(index - 1)
+                else setIndex(index >= photos.length - 1 ? index - 1 : index + 1)
+                deletePhoto(photo.id)
               }
             }}
             className="btn-ghost px-5 py-2.5"

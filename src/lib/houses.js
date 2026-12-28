@@ -9,8 +9,15 @@ import {
   query,
   serverTimestamp,
   updateDoc,
+  writeBatch,
 } from 'firebase/firestore'
 import { db } from '../firebase'
+
+// "airbnb.com/x" → "https://airbnb.com/x" (yoksa link sitenin kendi içinde açılıyor)
+export function fixUrl(url) {
+  const u = (url || '').trim()
+  return !u || /^https?:\/\//i.test(u) ? u : `https://${u.replace(/^[a-z]+:\/*/i, '')}`
+}
 
 const COL = () => collection(db, 'houses')
 
@@ -25,7 +32,7 @@ export function subscribeHouses(cb) {
 export async function addHouse({ title, url, price, location, note, photoUrl, uid, name }) {
   await addDoc(COL(), {
     title: title?.trim() || 'İsimsiz ev',
-    url: url?.trim() || '',
+    url: fixUrl(url),
     price: price?.trim() || '',
     location: location?.trim() || '',
     note: note?.trim() || '',
@@ -47,8 +54,14 @@ export async function clearVote(houseId, uid) {
   await updateDoc(doc(db, 'houses', houseId), { [`votes.${uid}`]: deleteField() })
 }
 
-export async function setChosen(houseId, chosen) {
-  await updateDoc(doc(db, 'houses', houseId), { chosen })
+// Tek ev seçili olabilir: yenisi seçilince öncekinin işareti kalkar.
+export async function setChosen(houses, houseId, chosen) {
+  const batch = writeBatch(db)
+  houses.forEach((h) => {
+    const next = h.id === houseId && chosen
+    if (h.id === houseId || h.chosen) batch.update(doc(db, 'houses', h.id), { chosen: next })
+  })
+  await batch.commit()
 }
 
 export async function deleteHouse(id) {

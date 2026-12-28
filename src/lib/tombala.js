@@ -45,10 +45,12 @@ export async function startGame({ mode, hostUid, hostName, bet = 0 }) {
 export const PRIZE_WEIGHTS = { cinko1: 1, cinko2: 1, tombala: 3 }
 
 // Kart sayısı, kazananlar ve bahisten aile başı kâr/zarar hesabı çıkarır.
-export function computePrizes({ cards, winners, bet, families }) {
+export function computePrizes({ cards: allCards, winners, bet, families }) {
+  // Ailesi olmayanın kartı/kazancı kimsenin hesabına yazılamaz; hesap denk kalsın diye dışarıda.
+  const cards = allCards.filter((c) => c.familyId != null)
   const pot = cards.length * (Number(bet) || 0)
-  const cinko = winners?.cinko || []
-  const tombala = winners?.tombala || []
+  const cinko = (winners?.cinko || []).filter((w) => w.familyId != null)
+  const tombala = (winners?.tombala || []).filter((w) => w.familyId != null)
 
   const awarded = []
   if (cinko[0]) awarded.push({ type: '1. çinko', ...cinko[0], weight: PRIZE_WEIGHTS.cinko1 })
@@ -64,7 +66,12 @@ export function computePrizes({ cards, winners, bet, families }) {
   }
 
   const totalW = awarded.reduce((s, a) => s + a.weight, 0)
-  awarded.forEach((a) => (a.amount = round2((pot * a.weight) / totalW)))
+  let left = pot
+  awarded.forEach((a, i) => {
+    // Kuruş yuvarlaması kaybolmasın: kalan son ödüle yazılır.
+    a.amount = i === awarded.length - 1 ? round2(left) : round2((pot * a.weight) / totalW)
+    left -= a.amount
+  })
 
   // aile başı net = kazanılan ödül - ödenen kart bedeli (toplamı her zaman 0 = denk)
   cards.forEach((c) => {

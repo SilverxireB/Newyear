@@ -158,7 +158,7 @@ function ShoppingRow({ item, profile }) {
       <DeleteX
         onClick={(e) => {
           e.stopPropagation()
-          removeItem(item.id)
+          if (confirm(`"${item.title}" listeden silinsin mi?`)) removeItem(item.id)
         }}
       />
     </li>
@@ -325,7 +325,11 @@ function BringRow({ item, families, profile, inPool }) {
         ))}
       </select>
 
-      <DeleteX onClick={() => removeItem(item.id)} />
+      <DeleteX
+        onClick={() => {
+          if (confirm(`"${item.title}" listeden silinsin mi?`)) removeItem(item.id)
+        }}
+      />
     </li>
   )
 }
@@ -342,8 +346,13 @@ function AddBar({ type, user, profile }) {
   const submit = async (e) => {
     e.preventDefault()
     if (!title.trim()) return
-    await addItem({ title, type, uid: user.uid, name: profile.name })
     setTitle('')
+    try {
+      await addItem({ title, type, uid: user.uid, name: profile.name })
+    } catch {
+      setTitle(title)
+      alert('Eklenemedi, tekrar dene.')
+    }
   }
 
   const doBulk = async () => {

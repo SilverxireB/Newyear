@@ -15,12 +15,11 @@ export default function Midnight() {
 
   useEffect(() => {
     try {
-      if (sessionStorage.getItem(`ny-ok-${nyYear}`)) dismissed.current = true
+      if (sessionStorage.getItem(`ny-ok2-${nyYear}`)) dismissed.current = true
     } catch { /* yok say */ }
     // Test modu: ?kutlama → 5 sn geri sayım + şölen
     if (new URLSearchParams(window.location.search).has('kutlama')) {
       testUntil.current = Date.now() + 5000
-      dismissed.current = false
     }
     const iv = setInterval(() => {
       const now = new Date()
@@ -29,8 +28,7 @@ export default function Midnight() {
         const d = (testUntil.current - Date.now()) / 1000
         if (d > 0) {
           setPhase('count'); setLeft(Math.ceil(d))
-        } else if (!dismissed.current) setPhase('party')
-        else setPhase('idle')
+        } else setPhase('party')
         return
       }
       // Gerçek akış
@@ -47,9 +45,14 @@ export default function Midnight() {
   }, [nyYear])
 
   const close = () => {
+    if (testUntil.current) {
+      // Prova bitti: gerçek gece yarısı şöleni yine görünsün.
+      testUntil.current = 0
+      setPhase('idle')
+      return
+    }
     dismissed.current = true
-    testUntil.current = 0
-    try { sessionStorage.setItem(`ny-ok-${nyYear}`, '1') } catch { /* yok say */ }
+    try { sessionStorage.setItem(`ny-ok2-${nyYear}`, '1') } catch { /* yok say */ }
     setPhase('idle')
   }
 

@@ -23,15 +23,6 @@ const LEVELS = [
   { id: 3, label: 'Zor' },
 ]
 
-function shuffle(arr) {
-  const a = [...arr]
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
-    ;[a[i], a[j]] = [a[j], a[i]]
-  }
-  return a
-}
-
 export default function Tabu() {
   useWakeLock()
   const { user, admin } = useAuth()
@@ -39,8 +30,9 @@ export default function Tabu() {
   const [settings, setSettings] = useState({ tabuAdminOnly: false })
   const [timeLeft, setTimeLeft] = useState(60)
 
-  const queue = useRef([])
-  const queueLevel = useRef(-1)
+  // Sayaç eski render'daki oyunu görmesin (yoksa süre bitince puan hep 0 yazılıyordu).
+  const gameRef = useRef(null)
+  gameRef.current = game
 
   useEffect(() => {
     const u1 = subscribeTabuGame((data) => {
@@ -89,19 +81,21 @@ export default function Tabu() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [game?.status, game?.expiresAt, game?.timeLeft, isNarrator])
 
+  // Oynanmamış kartlardan rastgele çek (oynananlar oyunda ortak tutulur); hepsi bittiyse baştan.
   const getNextCard = () => {
-    if (queue.current.length === 0 || queueLevel.current !== game.level) {
-      const pool = game.level === 0 ? TABU_DECK : TABU_DECK.filter((c) => c.level === game.level)
-      queue.current = shuffle(pool)
-      queueLevel.current = game.level
-    }
-    return queue.current.pop()
+    const g = gameRef.current
+    const pool = TABU_DECK.filter((c) => (!g.level || c.level === g.level) && c.word !== g.activeCard?.word)
+    const played = new Set(g.playedCards || [])
+    const fresh = pool.filter((c) => !played.has(c.word))
+    const from = fresh.length ? fresh : pool
+    return from[Math.floor(Math.random() * from.length)]
   }
 
   const handleTimeUp = async () => {
-    if (!game) return
-    const passPenalty = Math.max(0, game.round.pass - 3)
-    await endTabuRound(game.teams, game.turn, passPenalty, game.round.correct, game.round.tabu)
+    const g = gameRef.current
+    if (!g || g.status !== 'playing') return
+    const passPenalty = Math.max(0, g.round.pass - 3)
+    await endTabuRound(g.teams, g.turn, passPenalty, g.round.correct, g.round.tabu)
   }
 
   const startRound = async () => {
@@ -112,7 +106,7 @@ export default function Tabu() {
   const answer = async (type) => {
     if (!isNarrator || !game) return
     if (type === 'pass' && game.round.pass >= 3) type = 'tabu'
-    await submitTabuAnswer(type, getNextCard(), game.round)
+    await submitTabuAnswer(type, getNextCard(), gameRef.current.round)
   }
 
   const togglePause = async () => {
@@ -182,6 +176,12 @@ export default function Tabu() {
             <p className="text-slate-300 text-sm">Şu an ekranı anlatan kişi yönetiyor.</p>
             <p className="text-xs text-slate-500 mt-1">Siz sadece kelimeleri denetleyebilirsiniz.</p>
             {isPaused && <p className="text-rose-400 text-sm font-bold mt-2">Oyun Duraklatıldı!</p>}
+            {/* Anlatanın telefonu kapandıysa oyun kilitlenmesin */}
+            {!isPaused && timeLeft <= 0 && (
+              <button onClick={handleTimeUp} className="btn-gold w-full mt-3 py-3">
+                Süre bitti, turu bitir
+              </button>
+            )}
           </div>
         )}
 
@@ -250,9 +250,9 @@ export default function Tabu() {
                 value={t.name}
                 readOnly={!isAdmin}
                 onChange={(e) => {
-                  const newTeams = [...game.teams]
-                  newTeams[i].name = e.target.value
-                  updateTabuSettings({ teams: newTeams })
+                  updateTabuSettings({
+                    teams: game.teams.map((x, k) => (k === i ? { ...x, name: e.target.value } : x)),
+                  })
                 }}
               />
               <span className="text-sm text-slate-400 w-10 text-right tabular-nums">{t.score}</span>

@@ -155,10 +155,16 @@ function HostPanel({ game, user, profile, cards, families }) {
   useEffect(() => {
     if (!auto || !playing || drawnCount >= 90) return
     const t = setTimeout(() => {
-      drawNext(gameRef.current)
+      drawNext(gameRef.current).catch(() => setAuto(false))
     }, sec * 1000)
     return () => clearTimeout(t)
   }, [auto, playing, drawnCount, sec])
+
+  // Biri tombala deyince otomatik çekimi durdur (oyun bitmez, istersen devam ettirirsin).
+  const tombalaCount = game?.winners?.tombala?.length || 0
+  useEffect(() => {
+    if (tombalaCount > 0) setAuto(false)
+  }, [tombalaCount])
 
   const begin = async (m) => {
     setBusy(true)
@@ -170,16 +176,21 @@ function HostPanel({ game, user, profile, cards, families }) {
         hostName: profile.name,
         bet: m === 'cards' ? bet : 0,
       })
+    } catch {
+      alert('Oyun başlatılamadı, tekrar dene.')
     } finally {
       setBusy(false)
     }
   }
 
   const endAndSettle = async () => {
+    if (!tombalaCount && !confirm('Henüz tombala yapan yok. Oyun yine de bitsin mi?')) return
     setBusy(true)
     setAuto(false)
     try {
       await finalizeGame({ game: gameRef.current, cards, families })
+    } catch {
+      alert('Oyun bitirilemedi, tekrar dene.')
     } finally {
       setBusy(false)
     }
@@ -248,6 +259,11 @@ function HostPanel({ game, user, profile, cards, families }) {
           </span>
           <span className="font-semibold gold-text">Havuz {formatTL(pot)}</span>
         </div>
+      )}
+      {cardsMode && drawnCount === 0 && (
+        <p className="text-xs text-amber-300">
+          Herkes kartını seçince başla: ilk numara çekilince kart seçimi kapanır.
+        </p>
       )}
 
       <div className="flex gap-2">
@@ -320,7 +336,15 @@ function HostPanel({ game, user, profile, cards, families }) {
 
 function MyCardArea({ cards, user, profile, drawnSet, game }) {
   const mine = cards.find((c) => c.id === user.uid)
-  if (!mine) return <CardPicker user={user} profile={profile} />
+  if (!mine) {
+    const msg = !profile.familyId
+      ? 'Kart seçebilmek için önce yöneticinin seni bir aileye eklemesi gerekiyor.'
+      : drawnSet.size > 0
+        ? 'Oyun başladı, kart seçimi kapandı. Bir sonraki oyunda görüşürüz 🎴'
+        : ''
+    if (msg) return <div className="card p-4 text-center text-sm text-slate-300">{msg}</div>
+    return <CardPicker user={user} profile={profile} />
+  }
   return <MyCard card={mine} drawnSet={drawnSet} game={game} profile={profile} uid={user.uid} />
 }
 
@@ -348,6 +372,8 @@ function CardPicker({ user, profile }) {
         color: cand.color,
         cardNo: cand.cardNo,
       })
+    } catch {
+      alert('Kart kaydedilemedi, tekrar dene.')
     } finally {
       setBusy(false)
     }
@@ -387,7 +413,9 @@ function MyCard({ card, drawnSet, game, profile, uid }) {
   const alreadyTombala = (game.winners?.tombala || []).some((w) => w.uid === uid)
 
   const claim = (type) =>
-    claimWin(type, { uid, name: profile.name, familyId: profile.familyId }).catch(() => {})
+    claimWin(type, { uid, name: profile.name, familyId: profile.familyId }).catch(() =>
+      alert('Bildirilemedi, tekrar dokun!'),
+    )
 
   return (
     <div className="card p-4">

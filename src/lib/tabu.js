@@ -1,4 +1,4 @@
-import { doc, onSnapshot, setDoc, updateDoc } from 'firebase/firestore'
+import { arrayUnion, doc, onSnapshot, setDoc, updateDoc } from 'firebase/firestore'
 import { db } from '../firebase'
 
 const GAME = () => doc(db, 'tabu', 'current')
@@ -51,6 +51,7 @@ export async function startTabuRound(uid, card, duration) {
     status: 'playing',
     startedBy: uid,
     activeCard: card,
+    playedCards: arrayUnion(card.word), // aynı kart gece boyu kimseye tekrar gelmesin
     round: { correct: 0, pass: 0, tabu: 0 },
     timeLeft: duration,
     expiresAt: Date.now() + duration * 1000,
@@ -58,11 +59,11 @@ export async function startTabuRound(uid, card, duration) {
 }
 
 // Cevap (doğru, pas, tabu)
-// playedCards dizisine ID veya kelimeyi atabiliriz ki deste yönetilsin, ama Tabu.jsx'de yerel deste ile idare de edebiliriz.
 export async function submitTabuAnswer(type, newCard, currentRound) {
   const roundUpdate = { ...currentRound, [type]: currentRound[type] + 1 }
   await updateDoc(GAME(), {
     activeCard: newCard,
+    playedCards: arrayUnion(newCard.word),
     round: roundUpdate,
   })
 }

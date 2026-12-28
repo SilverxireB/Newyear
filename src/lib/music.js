@@ -111,10 +111,11 @@ export async function setPlaying(isPlaying) {
 }
 
 // Çalan cihaz konumunu yayınlar; diğer cihazlar ilerleme çubuğunu buradan çizer.
-export async function updatePlayback({ posT, posDur, isPlaying }) {
+// isPlaying BİLEREK yazılmaz: başka cihazın "Duraklat"ını ezmesin.
+export async function updatePlayback({ posT, posDur }) {
   await setDoc(
     doc(db, 'music', 'state'),
-    { posT: posT || 0, posDur: posDur || 0, posAt: Date.now(), isPlaying: isPlaying !== false },
+    { posT: posT || 0, posDur: posDur || 0, posAt: Date.now() },
     { merge: true },
   )
 }

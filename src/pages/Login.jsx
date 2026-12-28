@@ -45,7 +45,7 @@ export default function Login() {
         {error && <p className="mt-3 text-sm text-rose-400">{error}</p>}
 
         <p className="mt-6 text-xs text-slate-500">
-          Tek tık, uğraş yok. Girince hangi aileden olduğunu seçersin.
+          Tek tık, uğraş yok. Aileni yönetici ekler.
         </p>
       </div>
     </div>

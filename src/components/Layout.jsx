@@ -68,7 +68,7 @@ export default function Layout({ children }) {
                 {profile?.name?.[0]?.toUpperCase() || '?'}
               </div>
             )}
-            <button onClick={signOut} className="text-slate-400 hover:text-slate-100 text-sm">
+            <button onClick={() => confirm('Çıkış yapılsın mı?') && signOut()} className="text-slate-400 hover:text-slate-100 text-sm">
               Çıkış
             </button>
           </div>

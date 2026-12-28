@@ -5,6 +5,7 @@ import {
   addHouse,
   clearVote,
   deleteHouse,
+  fixUrl,
   setChosen,
   setVote,
   sortHouses,
@@ -88,6 +89,7 @@ export default function Houses() {
           <HouseCard
             key={h.id}
             house={h}
+            houses={houses}
             uid={uid}
             admin={admin}
             nameByUid={nameByUid}
@@ -174,7 +176,7 @@ function AddHouseForm({ uid, name, onDone }) {
   )
 }
 
-function HouseCard({ house, uid, admin, nameByUid, totalVoters }) {
+function HouseCard({ house, houses, uid, admin, nameByUid, totalVoters }) {
   const t = tally(house)
   const myVote = house.votes?.[uid]
   const canDelete = admin || house.addedByUid === uid
@@ -238,12 +240,12 @@ function HouseCard({ house, uid, admin, nameByUid, totalVoters }) {
 
         {house.url && (
           <a
-            href={house.url}
+            href={fixUrl(house.url)}
             target="_blank"
             rel="noreferrer"
             className="btn-ghost w-full py-2.5 text-sm"
           >
-            🔗 {linkLabel(house.url)}
+            🔗 {linkLabel(fixUrl(house.url))}
           </a>
         )}
 
@@ -280,7 +282,7 @@ function HouseCard({ house, uid, admin, nameByUid, totalVoters }) {
           <div className="flex items-center gap-3">
             {admin && (
               <button
-                onClick={() => setChosen(house.id, !house.chosen)}
+                onClick={() => setChosen(houses, house.id, !house.chosen)}
                 className={`text-xs font-semibold ${house.chosen ? 'text-slate-400' : 'text-gold-300'}`}
               >
                 {house.chosen ? 'Seçimi kaldır' : '🏆 Bunu seç'}
