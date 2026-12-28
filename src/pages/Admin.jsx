@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext.jsx'
 import { ensureFamiliesSeeded, renameFamily, subscribeFamilies } from '../lib/families.js'
 import { deleteUser, setUserFamily, setUserRole, subscribeUsers } from '../lib/users.js'
-import { RESETS } from '../lib/reset.js'
+import { RESETS, resetAllMoney } from '../lib/reset.js'
 import { subscribeSettings, setTabuAdminOnly, setSetting, DEFAULT_SETTINGS } from '../lib/settings.js'
 
 export default function Admin() {
@@ -129,7 +129,74 @@ export default function Admin() {
           ))}
         </div>
       </section>
+
+      <MoneyReset />
     </div>
+  )
+}
+
+// Tek dokunuşla silinmesin: kutuya SIFIRLA yazılmadan düğme açılmaz, sonra bir kez daha sorar.
+function MoneyReset() {
+  const [open, setOpen] = useState(false)
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const ok = text.trim().toLocaleUpperCase('tr').replace(/İ/g, 'I') === 'SIFIRLA'
+
+  const close = () => {
+    setOpen(false)
+    setText('')
+  }
+  const run = async () => {
+    if (!ok || !confirm('SON ONAY: Tüm masraflar ve tombala kâr/zararı silinecek. Geri alınamaz. Silinsin mi?')) return
+    setBusy(true)
+    try {
+      await resetAllMoney()
+      close()
+      alert('Masraflar sıfırlandı.')
+    } catch {
+      alert('Sıfırlanamadı, tekrar dene.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="card p-4 border-rose-500/30">
+      <h2 className="font-display font-bold mb-1">🧹 Yeni yıla hazırla</h2>
+      <p className="text-xs text-slate-400 mb-3">
+        TÜM masrafları ve tombala kâr/zararını siler. Hesaplaşma bittikten sonra, yeni yıl için kullan.
+      </p>
+      {!open ? (
+        <button onClick={() => setOpen(true)} className="btn-ghost w-full py-2.5 text-sm">
+          Masrafları sıfırla…
+        </button>
+      ) : (
+        <div className="space-y-2">
+          <label className="block text-sm" htmlFor="reset-text">
+            Silmek için kutuya <b>SIFIRLA</b> yaz:
+          </label>
+          <input
+            id="reset-text"
+            className="input"
+            autoComplete="off"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+          <div className="flex gap-2">
+            <button onClick={close} disabled={busy} className="btn-ghost flex-1 py-2.5 text-sm">
+              Vazgeç
+            </button>
+            <button
+              onClick={run}
+              disabled={!ok || busy}
+              className="btn flex-1 py-2.5 text-sm bg-rose-600 text-white disabled:opacity-30"
+            >
+              {busy ? 'Siliniyor…' : 'Hepsini sil'}
+            </button>
+          </div>
+        </div>
+      )}
+    </section>
   )
 }
 

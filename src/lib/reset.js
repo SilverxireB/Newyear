@@ -1,5 +1,7 @@
 import { collection, deleteDoc, doc, getDocs, writeBatch } from 'firebase/firestore'
 import { db } from '../firebase'
+import { clearAllExpenses } from './expenses.js'
+import { clearLedger } from './tombala.js'
 
 // Bir koleksiyonun tüm kayıtlarını sil (toplu yazma sınırı 500, parça parça).
 async function clearCollection(name) {
@@ -41,3 +43,9 @@ export const RESETS = [
     run: () => deleteDoc(doc(db, 'polls', 'kimyapar')),
   },
 ]
+
+// Yeni yıla hazırlık: tüm masraflar + tombala kâr/zararı. Ayrı ve yazarak onaylı tutulur.
+export async function resetAllMoney() {
+  await clearAllExpenses()
+  await clearLedger()
+}
