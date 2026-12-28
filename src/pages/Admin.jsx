@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext.jsx'
 import { ensureFamiliesSeeded, renameFamily, subscribeFamilies } from '../lib/families.js'
 import { deleteUser, setUserFamily, setUserRole, subscribeUsers } from '../lib/users.js'
+import { RESETS } from '../lib/reset.js'
 import { subscribeSettings, setTabuAdminOnly, setSetting, DEFAULT_SETTINGS } from '../lib/settings.js'
 
 export default function Admin() {
@@ -116,6 +117,51 @@ export default function Admin() {
           )}
         </div>
       </section>
+
+      <section className="card p-4">
+        <h2 className="font-display font-bold mb-1">Puanları sıfırla</h2>
+        <p className="text-xs text-slate-500 mb-3">
+          Masraf, liste ve albüme dokunmaz. Silinen puanlar geri gelmez.
+        </p>
+        <div className="space-y-2">
+          {RESETS.map((x) => (
+            <ResetRow key={x.id} item={x} />
+          ))}
+        </div>
+      </section>
+    </div>
+  )
+}
+
+function ResetRow({ item }) {
+  const [status, setStatus] = useState('') // '' | 'busy' | 'done'
+
+  const reset = async () => {
+    if (!confirm(`${item.label} sıfırlansın mı? Geri alınamaz.`)) return
+    setStatus('busy')
+    try {
+      await item.run()
+      setStatus('done')
+      setTimeout(() => setStatus(''), 2500)
+    } catch {
+      setStatus('')
+      alert('Sıfırlanamadı, tekrar dene.')
+    }
+  }
+
+  return (
+    <div className="flex items-center justify-between gap-3 bg-night-900/50 border border-white/10 p-3 rounded-xl">
+      <div className="min-w-0">
+        <div className="text-sm font-medium">{item.label}</div>
+        <div className="text-xs text-slate-500">{item.desc}</div>
+      </div>
+      <button
+        onClick={reset}
+        disabled={status !== ''}
+        className="shrink-0 px-3 py-2 rounded-lg text-xs font-bold bg-rose-500/15 text-rose-300 border border-rose-500/30"
+      >
+        {status === 'busy' ? '…' : status === 'done' ? '✓ Sıfırlandı' : 'Sıfırla'}
+      </button>
     </div>
   )
 }
