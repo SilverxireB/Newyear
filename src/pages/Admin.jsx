@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext.jsx'
 import { ensureFamiliesSeeded, renameFamily, subscribeFamilies } from '../lib/families.js'
 import { deleteUser, setUserFamily, setUserRole, subscribeUsers } from '../lib/users.js'
+import MusicLibraryAdmin from '../components/MusicLibraryAdmin.jsx'
 import { RESETS, resetAllMoney } from '../lib/reset.js'
 import { subscribeSettings, setTabuAdminOnly, setSetting, DEFAULT_SETTINGS } from '../lib/settings.js'
 
@@ -117,6 +118,8 @@ export default function Admin() {
           )}
         </div>
       </section>
+
+      <MusicLibraryAdmin />
 
       <section className="card p-4">
         <h2 className="font-display font-bold mb-1">Puanları sıfırla</h2>

@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../context/AuthContext.jsx'
+import ReadyList, { SongRows } from '../components/ReadyList.jsx'
+import { findSongs, librarySections, resolvePick, subscribeLibrary, thumbOf } from '../lib/musicLibrary.js'
 import { useMusic } from '../context/MusicContext.jsx'
 import {
   addToQueue,
@@ -36,18 +38,22 @@ export default function Music() {
   const [results, setResults] = useState(null) // arama sonuçları (null = kapalı)
   const [added, setAdded] = useState([]) // bu aramadan kuyruğa eklenen videoId'ler
   const [searchError, setSearchError] = useState('')
+  const [lib, setLib] = useState(null) // hazır liste (arama hakkı yemez)
+  const [picking, setPicking] = useState('') // eklenmekte olan hazır şarkı
   const [, setTick] = useState(0) // saniyede bir yeniden çiz (ilerleme çubuğu)
 
   useEffect(() => {
     const u1 = attach()
     const u3 = subscribeHistory(setHistory)
     const u4 = subscribeStats(setStats)
+    const u5 = subscribeLibrary(setLib)
     const clock = setInterval(() => setTick((n) => n + 1), 1000)
     loadYouTubeApi() // oynatıcı hazır olsun diye önden yükle (iOS gecikmesini azaltır)
     return () => {
       u1()
       u3()
       u4()
+      u5()
       clearInterval(clock)
     }
   }, [attach])
@@ -72,6 +78,27 @@ export default function Music() {
     () => [...history].filter((h) => (h.playCount || 0) > 0).sort((a, b) => (b.playCount || 0) - (a.playCount || 0)).slice(0, 5),
     [history],
   )
+
+  const isLink = /youtu\.?be|https?:/i.test(input)
+  const sections = useMemo(() => (lib ? librarySections(lib) : []), [lib])
+  const matches = useMemo(() => (isLink ? [] : findSongs(sections, input)), [sections, input, isLink])
+  const queued = useMemo(() => new Set(queue.map((x) => x.videoId)), [queue])
+
+  // Hazır listeden ekle. Daha önce hiç aranmamış şarkıysa bir kez aranır ve kaydedilir.
+  const pickSong = async (s) => {
+    if (picking) return
+    setPicking(s.v || s.key)
+    setSearchError('')
+    try {
+      const song = s.v ? s : await resolvePick(s.key)
+      await addToQueue({ videoId: song.v, title: s.key || s.t, thumbnail: thumbOf(song.v), author: s.a, uid, name: profile?.name })
+      setInput('')
+    } catch (err) {
+      setSearchError(err?.message || 'Eklenemedi, tekrar dene.')
+    } finally {
+      setPicking('')
+    }
+  }
 
   // Kutuya link de şarkı adı da yazılabilir.
   const submit = async () => {
@@ -170,17 +197,28 @@ export default function Music() {
             placeholder="Şarkı adı yaz ya da link yapıştır…"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && submit()}
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter') return
+              // Hazır listede varsa Enter arama hakkı harcamasın; isteyen düğmeye basar.
+              if (matches.length) e.currentTarget.blur()
+              else submit()
+            }}
             enterKeyHint="search"
           />
           <button onClick={submit} disabled={adding || !input.trim()} className="btn-gold px-4 text-sm shrink-0">
-            {adding ? '…' : /youtu\.?be|https?:/i.test(input) ? 'Ekle' : 'Ara'}
+            {adding ? '…' : isLink ? 'Ekle' : 'Ara'}
           </button>
         </div>
         <p className="text-[11px] text-slate-500">
           Örn: “Tarkan Kuzu Kuzu”. Playlist linki yapıştırırsan sadece açık olan şarkı eklenir.
         </p>
         {searchError && <p className="text-sm text-rose-400" role="alert">{searchError}</p>}
+        {!results && matches.length > 0 && (
+          <div className="pt-1">
+            <p className="text-xs text-slate-400">Hazır listede var. Aradığın bu değilse “Ara”ya bas.</p>
+            <SongRows songs={matches} queued={queued} busyKey={picking} onPick={pickSong} />
+          </div>
+        )}
         {results && (
           <div className="pt-1">
             <div className="flex items-center justify-between text-xs text-slate-400">
@@ -330,6 +368,8 @@ export default function Music() {
 
         {notice && <p className="text-xs text-amber-300 text-center" role="status">{notice}</p>}
       </section>
+
+      {lib && <ReadyList sections={sections} queued={queued} busyKey={picking} onPick={pickSong} />}
 
       {/* Sırada */}
       <section className="space-y-2">
