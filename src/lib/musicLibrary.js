@@ -2,6 +2,7 @@ import { deleteField, doc, onSnapshot, setDoc } from 'firebase/firestore'
 import { auth, db } from '../firebase'
 import { DEFAULT_LISTS, SONG_PICKS } from '../data/songPicks.js'
 import { searchYouTube } from './music.js'
+import { plain } from './text.js'
 
 // Tek doküman: { lists: {playlistId: {title, songs}}, picks: {"Sanatçı - Şarkı": song} }
 // (music/* kuralı zaten açık, yeni kural GEREKMEZ.) song = {v: videoId, t: başlık, a: sanatçı, d: saniye}
@@ -35,16 +36,6 @@ export function librarySections(lib) {
 export const pendingLists = (lib) => DEFAULT_LISTS.filter((id) => !lib.lists[id] && !lib.dropped?.[id])
 
 export const pendingPicks = (lib) => SONG_PICKS.flatMap((c) => c.songs).filter((n) => !lib.picks[n])
-
-// Türkçe harfsiz yazınca da bulsun: "sikidim" → "Şıkıdım"
-export const plain = (s = '') =>
-  s
-    .toLocaleLowerCase('tr')
-    .replace(/ı/g, 'i')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim()
 
 export function findSongs(sections, text) {
   const words = plain(text).split(' ').filter(Boolean)

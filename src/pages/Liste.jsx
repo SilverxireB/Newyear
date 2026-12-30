@@ -10,6 +10,7 @@ import {
   subscribeList,
   toggleDone,
 } from '../lib/list.js'
+import { searchItems } from '../lib/text.js'
 import { BRING_TEMPLATE, SHOPPING_TEMPLATE } from '../data/shoppingTemplate.js'
 
 const TABS = [
@@ -64,13 +65,17 @@ export default function Liste() {
 function ShoppingView({ items, user, profile }) {
   const list = useMemo(() => items.filter((i) => i.type === 'shopping'), [items])
   const [onlyLeft, setOnlyLeft] = useState(false)
+  const [text, setText] = useState('')
+  const searching = text.trim().length > 0
   const doneCount = list.filter((i) => i.done).length
   const left = list.length - doneCount
-  const shown = onlyLeft ? list.filter((i) => !i.done) : list
+  // Ararken alınanlar da görünsün: soru "listede var mı".
+  const shown = searching ? searchItems(list, text) : onlyLeft ? list.filter((i) => !i.done) : list
 
   return (
     <div className="space-y-4">
-      <AddBar type="shopping" user={user} profile={profile} />
+      <AddBar type="shopping" user={user} profile={profile} title={text} setTitle={setText} />
+      {searching && list.length > 0 && <SearchNote count={shown.length} />}
 
       {list.length === 0 ? (
         <div className="card p-8 text-center text-slate-400">
@@ -94,8 +99,8 @@ function ShoppingView({ items, user, profile }) {
         </div>
       ) : (
         <>
-          {/* Özet: kaç kaldı */}
-          <div className="card p-4">
+          {/* Özet: kaç kaldı (ararken gizli, sonuçlar hemen altta görünsün) */}
+          <div className={searching ? 'hidden' : 'card p-4'}>
             <div className="flex items-end justify-between mb-2">
               <div>
                 <div className="text-xs text-slate-400">Kalan</div>
@@ -113,7 +118,7 @@ function ShoppingView({ items, user, profile }) {
           {/* Markette işe yarar: sadece kalanları göster */}
           <button
             onClick={() => setOnlyLeft((v) => !v)}
-            className={`w-full rounded-xl px-3 py-2.5 text-sm font-semibold border transition ${
+            className={`${searching ? 'hidden' : 'w-full'} rounded-xl px-3 py-2.5 text-sm font-semibold border transition ${
               onlyLeft
                 ? 'bg-gold-500/20 text-gold-200 border-gold-400/40'
                 : 'bg-white/5 text-slate-300 border-white/10'
@@ -123,10 +128,12 @@ function ShoppingView({ items, user, profile }) {
           </button>
 
           {shown.length === 0 ? (
+            !searching && (
             <div className="card p-8 text-center text-emerald-300">
               <div className="text-4xl mb-2">🎉</div>
               Her şey alındı, liste tamam!
             </div>
+            )
           ) : (
             <ul className="space-y-2">
               {shown.map((item) => (
@@ -169,6 +176,9 @@ function ShoppingRow({ item, profile }) {
 
 function BringView({ items, families, user, profile }) {
   const bring = useMemo(() => items.filter((i) => i.type === 'bring'), [items])
+  const [text, setText] = useState('')
+  const searching = text.trim().length > 0
+  const found = searching ? searchItems(bring, text) : []
   const pool = bring.filter((i) => !i.assignedFamilyId)
   const famItems = (fid) => bring.filter((i) => i.assignedFamilyId === fid)
 
@@ -182,9 +192,10 @@ function BringView({ items, families, user, profile }) {
 
   return (
     <div className="space-y-4">
-      <AddBar type="bring" user={user} profile={profile} />
+      <AddBar type="bring" user={user} profile={profile} title={text} setTitle={setText} />
+      {searching && bring.length > 0 && <SearchNote count={found.length} />}
 
-      {missing.length > 0 && (
+      {!searching && missing.length > 0 && (
         <button
           onClick={() =>
             bulkAddBring({ items: missing, families, uid: user.uid, name: profile.name })
@@ -200,6 +211,12 @@ function BringView({ items, families, user, profile }) {
           <div className="text-4xl mb-2">🎁</div>
           Henüz getirilecek bir şey yok. Yukarıdan ekle — sonra aileler havuzdan üstlenir.
         </div>
+      ) : searching ? (
+        <ul className="space-y-2">
+          {found.map((item) => (
+            <BringRow key={item.id} item={item} families={families} profile={profile} inPool={!item.assignedFamilyId} />
+          ))}
+        </ul>
       ) : (
         <>
           {/* Aile dağılım grafiği */}
@@ -336,8 +353,16 @@ function BringRow({ item, families, profile, inPool }) {
 
 /* ---------------- ortak parçalar ---------------- */
 
-function AddBar({ type, user, profile }) {
-  const [title, setTitle] = useState('')
+function SearchNote({ count }) {
+  return (
+    <p className={`px-1 text-sm ${count ? 'text-emerald-300' : 'text-amber-300'}`} role="status">
+      {count ? `Listede var (${count})` : 'Listede yok. Eklemek için “Ekle”ye bas.'}
+    </p>
+  )
+}
+
+// Aynı kutu hem arar hem ekler: yazdıkça liste süzülür (çift kayıt da önlenir).
+function AddBar({ type, user, profile, title, setTitle }) {
   const [bulkOpen, setBulkOpen] = useState(false)
   const [bulkText, setBulkText] = useState('')
   const [busy, setBusy] = useState(false)
@@ -376,7 +401,7 @@ function AddBar({ type, user, profile }) {
       <form onSubmit={submit} className="flex gap-2">
         <input
           className="input"
-          placeholder={type === 'bring' ? 'Getirilecek bir şey ekle…' : 'Yeni madde ekle…'}
+          placeholder="Ara ya da ekle…"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
         />
