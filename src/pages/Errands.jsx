@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext.jsx'
 import {
   addErrand,
   addOffer,
-  approveClaim,
+  judgeClaim,
   claimsForMe,
   claimErrand,
   claimsOf,
@@ -141,16 +141,19 @@ export default function Errands() {
       {forMe.length > 0 && (
         <section className="card border-gold-400/50 p-4">
           <h2 className="font-display font-bold text-gold-200">👍 Onayını bekleyenler</h2>
-          <p className="text-xs text-slate-300">Gerçekten getirdiyse onayla, 1 puan alsın.</p>
+          <p className="text-xs text-slate-300">Getirdiyse onayla, 1 puan alsın. Getirmediyse reddet.</p>
           <ul className="mt-2 divide-y divide-white/10">
             {forMe.slice(0, 6).map(({ e, by, c }) => (
-              <li key={e.id + by} className="flex items-center gap-3 py-2.5">
+              <li key={e.id + by} className="flex items-center gap-2 py-2.5">
                 <span className="text-2xl">{itemIcon(e.item)}</span>
                 <span className="min-w-0 flex-1 text-sm">
                   <b className="block break-words">{capTr(e.item)}</b>
                   <span className="text-slate-300">{niceName(c.n)} getirdi</span>
                 </span>
-                <button onClick={() => act(approveClaim(e.id, by, uid, profile?.name, true))} className="btn-gold shrink-0 px-4 py-2.5 text-sm">
+                <button onClick={() => act(judgeClaim(e.id, by, uid, profile?.name, 'no'))} className="btn-ghost shrink-0 px-3 py-2.5 text-sm">
+                  Reddet
+                </button>
+                <button onClick={() => act(judgeClaim(e.id, by, uid, profile?.name, 'ok'))} className="btn-gold shrink-0 px-3 py-2.5 text-sm">
                   👍 Onayla
                 </button>
               </li>
@@ -419,18 +422,30 @@ function Claims({ e, uid, name, act }) {
         const n = okCount(c)
         const mine = id === uid
         const iOk = !!c.ok?.[uid]
+        const iNo = !!c.no?.[uid]
+        const names = (o) => Object.values(o).map((x) => niceName(x).split(' ')[0]).join(', ')
         return (
           <li key={id} className="flex items-center gap-2 rounded-lg border border-gold-400/30 bg-gold-500/10 px-3 py-2 text-sm">
             <span className="min-w-0 flex-1">
               <b>{mine ? 'Sen' : niceName(c.n)}</b> {mine ? 'getirdin' : 'getirdi'}
               {n > 0 && <b className="text-gold-300"> +{n}</b>}
               <span className="block text-xs text-slate-300">
-                {n ? `Onaylayan: ${Object.values(c.ok).map((x) => niceName(x).split(' ')[0]).join(', ')}` : 'Henüz onay yok'}
+                {n ? `Onaylayan: ${names(c.ok)}` : 'Henüz onay yok'}
               </span>
+              {Object.keys(c.no || {}).length > 0 && <span className="block text-xs text-rose-300">Reddeden: {names(c.no)}</span>}
             </span>
-            {!mine && (
+            {!mine && !iOk && (
               <button
-                onClick={() => act(approveClaim(e.id, id, uid, name, !iOk))}
+                onClick={() => act(judgeClaim(e.id, id, uid, name, iNo ? null : 'no'))}
+                aria-pressed={iNo}
+                className={`shrink-0 rounded-lg border px-2.5 py-2 text-xs font-semibold ${iNo ? 'border-rose-400/40 bg-rose-500/20 text-rose-200' : 'border-white/15 bg-white/5'}`}
+              >
+                {iNo ? '✕ Reddettin' : 'Reddet'}
+              </button>
+            )}
+            {!mine && !iNo && (
+              <button
+                onClick={() => act(judgeClaim(e.id, id, uid, name, iOk ? null : 'ok'))}
                 aria-pressed={iOk}
                 className={`shrink-0 rounded-lg px-3 py-2 text-xs font-bold ${iOk ? 'border border-emerald-400/40 bg-emerald-500/20 text-emerald-200' : 'bg-gold-500 text-night-950'}`}
               >

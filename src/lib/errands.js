@@ -79,13 +79,13 @@ export const unclaimErrand = (id, uid) =>
     return claims[uid] && !okCount(claims[uid]) ? withClaims(e, without(claims, uid)) : null
   })
 
-// Getiren kendini onaylayamaz.
-export const approveClaim = (id, claimUid, uid, name, on) =>
+// v: 'ok' onayla | 'no' reddet (puan yok, adı görünür) | null geri al. Getiren kendine oy veremez.
+export const judgeClaim = (id, claimUid, uid, name, v) =>
   change(id, (e) => {
     const c = claimsOf(e)[claimUid]
     if (isOld(e) || !c || claimUid === uid) return null
-    const ok = on ? { ...c.ok, [uid]: name || 'biri' } : without(c.ok || {}, uid)
-    return withClaims(e, { ...claimsOf(e), [claimUid]: { ...c, ok } })
+    const put = (key) => (v === key ? { ...c[key], [uid]: name || 'biri' } : without(c[key] || {}, uid))
+    return withClaims(e, { ...claimsOf(e), [claimUid]: { ...c, ok: put('ok'), no: put('no') } })
   })
 
 export const addOffer = ({ item, uid, name }) =>
@@ -102,12 +102,12 @@ export const addOffer = ({ item, uid, name }) =>
     createdAt: serverTimestamp(),
   })
 
-// Benim henüz onaylamadığım, son 3 saatteki "getirdim"ler (en yeni önce). Herkese sorulur.
+// Benim henüz onaylamadığım/reddetmediğim, son 3 saatteki "getirdim"ler (en yeni önce). Herkese sorulur.
 export const claimsForMe = (errands, uid) =>
   errands
     .filter((e) => e.claims || e.status === 'pending')
     .flatMap((e) => Object.entries(claimsOf(e)).map(([by, c]) => ({ e, by, c })))
-    .filter(({ by, c }) => by !== uid && !c.ok?.[uid] && Date.now() - (c.at || 0) < 3 * 3600000)
+    .filter(({ by, c }) => by !== uid && !c.ok?.[uid] && !c.no?.[uid] && Date.now() - (c.at || 0) < 3 * 3600000)
     .sort((x, y) => y.c.at - x.c.at)
 
 // Sebepli ekstra iyilik puanı. Aynı koleksiyonda durur (yeni kural GEREKMEZ, sıfırlama da kapsar).

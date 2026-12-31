@@ -32,7 +32,7 @@
 - **Puan sıfırlama:** Yönetim → "Puanları sıfırla" (`src/lib/reset.js`): müzik, getir, ödüller, Kim Yapar. Masraf sıfırlama ("Yeni yıla hazırla") da Yönetim'de, SIFIRLA yazarak onaylı; masraflar CANLI kullanılıyor, silme.
 - **Splash:** sinematik açılış (halka+logo+kıvılcım+harf harf başlık). Zorunlu min bekleme (eski `minWait`) KALDIRILDI — splash sadece `loading` sürerken görünür (App.jsx). Geri ekleme.
 
-- **Bir şey iste (`/getir`, `errands`):** herkes (birden çok kişi) "Ben getirdim" diyebilir → `claims`; getiren dışında herkes onaylar, her onay getirene 1 puan, ilk onayla istek kapanır. İstenmeden getirilen `kind:'offer'`. Sebepli ekstra puan ya da ceza (±1/2/3) aynı koleksiyonda `kind:'bonus'`.
+- **Bir şey iste (`/getir`, `errands`):** herkes (birden çok kişi) "Ben getirdim" diyebilir → `claims`; getiren dışında herkes onaylar ya da reddeder (ret puanı düşürmez), her onay getirene 1 puan, ilk onayla istek kapanır. İstenmeden getirilen `kind:'offer'`. Sebepli ekstra puan ya da ceza (±1/2/3) aynı koleksiyonda `kind:'bonus'`.
 - **Ana sayfa:** yapılacak iş diliyle yazılır ("Şarkı çaldır", "Bir şey iste"); "Şu an" kutusu canlı oyun/istek/şarkıyı gösterir (`src/lib/live.js`). Ev Seçimi bağlantısı yalnız Yönetim'de. Kullanıcı: "herkes anlasın, kimse kullanmıyor" — jargon (challenge, kuyruk, Firestore) yazma.
 
 ## Bilinen tuzaklar
