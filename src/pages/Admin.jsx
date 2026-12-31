@@ -41,7 +41,7 @@ export default function Admin() {
         <div className="flex items-center justify-between bg-night-900/50 border border-white/10 p-3 rounded-xl">
           <div>
             <div className="text-sm font-medium">Tabu Başlatma Yetkisi</div>
-            <div className="text-xs text-slate-500">Oyunu sadece yöneticiler mi başlatabilsin? (Kelime hilesini önler)</div>
+            <div className="text-xs text-slate-500">Süre, zorluk ve sıfırlamayı kim değiştirsin? Turu her zaman sırası gelen takım başlatır.</div>
           </div>
           <button
             onClick={() => setTabuAdminOnly(!settings.tabuAdminOnly)}

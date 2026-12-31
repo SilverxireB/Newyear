@@ -51,6 +51,7 @@ export default function Tabu() {
   }, [])
 
   const isNarrator = game?.startedBy === user?.uid
+  // Ayar yalnız süre/zorluk/sıfırlamayı kilitler; turu sırası gelen takımdan herkes başlatır.
   const canStart = !settings.tabuAdminOnly || admin
   const myTurn = game?.players?.[user?.uid]?.t === game?.turn
   const isAdmin = admin
@@ -101,7 +102,7 @@ export default function Tabu() {
   }
 
   const startRound = async () => {
-    if (!canStart || (!myTurn && !settings.tabuAdminOnly)) return
+    if (!myTurn) return
     await startTabuRound(user.uid, getNextCard(), game.duration)
   }
 
@@ -241,12 +242,12 @@ export default function Tabu() {
           )}
         </div>
         <Scoreboard teams={game.teams} turn={game.turn} />
-        {isAdmin || canStart ? (
+        {canStart || myTeam != null ? (
           <button onClick={() => nextTabuTurn(game.turn, game.teams.length, game.duration)} className="btn-gold w-full py-3.5">
             Sıradaki takım →
           </button>
         ) : (
-          <p className="text-center text-sm text-slate-500">Yöneticinin sıradaki takıma geçmesi bekleniyor...</p>
+          <p className="text-center text-sm text-slate-500">Sıradaki takıma geçilmesi bekleniyor...</p>
         )}
       </div>
     )
@@ -323,19 +324,14 @@ export default function Tabu() {
           Sıra: <b>{game.teams[game.turn].name}</b> takımında.
         </p>
         
-        {canStart && !myTurn && !settings.tabuAdminOnly ? (
+        {myTurn ? (
+          <button onClick={() => startRound().catch(() => alert('Başlatılamadı, tekrar dene.'))} className="btn-gold w-full py-3.5">
+            ▶️ Ben anlatıyorum, başlat
+          </button>
+        ) : (
           <p className="rounded-lg border border-white/10 bg-night-900/50 p-3 text-sm text-slate-300">
             {myTeam == null ? 'Önce yukarıdan takımını seç.' : `${game.teams[game.turn].name} takımından anlatacak kişi kendi telefonundan başlatacak.`}
           </p>
-        ) : canStart ? (
-          <button onClick={startRound} className="btn-gold w-full py-3.5">
-            ▶️ Ben anlatıyorum, başlat ({game.duration} sn)
-          </button>
-        ) : (
-          <div className="bg-night-900/50 border border-white/10 rounded-lg p-3">
-            <p className="text-xs text-slate-400">Yönetici tarafından "Tabu başlatma" ayarı kilitli.</p>
-            <p className="text-xs font-bold text-gold-300 mt-1">Sadece yönetici başlatabilir.</p>
-          </div>
         )}
       </div>
 
