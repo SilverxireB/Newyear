@@ -68,6 +68,24 @@ export const reopenErrand = (id) =>
 export const canConfirm = (e, uid, admin) =>
   e.status === 'pending' && e.broughtByUid !== uid && (admin || e.byUid === uid || uid in (e.alsoWant || {}))
 
+// Sebepli ekstra iyilik puanı. Aynı koleksiyonda durur (yeni kural GEREKMEZ, sıfırlama da kapsar).
+export const isBonus = (e) => e.kind === 'bonus'
+export const giveBonus = ({ reason, points, to, uid, name }) =>
+  addDoc(collection(db, 'errands'), {
+    kind: 'bonus',
+    item: reason.trim(),
+    points,
+    byUid: uid,
+    byName: name || 'biri',
+    broughtByUid: to.uid,
+    broughtByName: to.name || 'biri',
+    alsoWant: {},
+    status: 'done',
+    addedAt: Date.now(),
+    doneAt: Date.now(),
+    createdAt: serverTimestamp(),
+  })
+
 export async function removeErrand(id) {
   await deleteDoc(doc(db, 'errands', id))
 }
@@ -84,8 +102,8 @@ export function kindnessBoard(errands) {
     if (e.status !== 'done' || !e.broughtByUid) continue
     const k = e.broughtByUid
     if (!by[k]) by[k] = { uid: k, name: e.broughtByName || 'biri', points: 0, trips: 0 }
-    by[k].points += servedCount(e)
-    by[k].trips += 1
+    by[k].points += isBonus(e) ? e.points : servedCount(e)
+    if (!isBonus(e)) by[k].trips += 1
   }
   return Object.values(by).sort((a, b) => b.points - a.points)
 }
@@ -94,7 +112,7 @@ export function kindnessBoard(errands) {
 export function requestBoard(errands) {
   const by = {}
   for (const e of errands) {
-    if (!e.byUid) continue
+    if (!e.byUid || isBonus(e)) continue
     const k = e.byUid
     if (!by[k]) by[k] = { uid: k, name: e.byName || 'biri', count: 0 }
     by[k].count += 1

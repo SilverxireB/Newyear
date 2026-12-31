@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
+import { subscribeUsers } from '../lib/users.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import {
   addErrand,
   bringErrand,
   canConfirm,
   confirmErrand,
+  giveBonus,
+  isBonus,
   kindnessBoard,
   removeErrand,
   reopenErrand,
@@ -88,9 +91,10 @@ export default function Errands() {
   )
   const act = (action) => action.catch(() => alert('Olmadı, internetini kontrol edip tekrar dene.'))
   const done = useMemo(
-    () => errands.filter((e) => e.status === 'done').sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0)),
+    () => errands.filter((e) => e.status === 'done' && !isBonus(e)).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0)),
     [errands],
   )
+  const bonuses = useMemo(() => errands.filter(isBonus).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0)), [errands])
   const board = useMemo(() => kindnessBoard(errands), [errands])
   const askers = useMemo(() => requestBoard(errands), [errands])
 
@@ -241,7 +245,7 @@ export default function Errands() {
                 <span className="w-5 text-center">{['🥇', '🥈', '🥉'][i] || i + 1}</span>
                 <span className="flex-1 truncate">{niceName(r.name)}</span>
                 <span className="text-gold-300 font-semibold">{r.points}</span>
-                <span className="text-[11px] text-slate-500">({r.trips} sefer)</span>
+                {r.trips > 0 && <span className="text-[11px] text-slate-500">({r.trips} sefer)</span>}
               </li>
             ))}
           </ul>
@@ -249,6 +253,23 @@ export default function Errands() {
           <p className="text-slate-500 text-sm">
             Henüz kimse bir şey getirmedi. İlk getiren buraya yazılır 😇
           </p>
+        )}
+        <BonusForm uid={uid} name={profile?.name} />
+        {bonuses.length > 0 && (
+          <ul className="mt-4 space-y-2 border-t border-white/10 pt-3">
+            {bonuses.slice(0, 20).map((b) => (
+              <li key={b.id} className="flex items-start gap-2 text-sm">
+                <span className="shrink-0 font-bold text-gold-300">+{b.points}</span>
+                <span className="min-w-0 flex-1 break-words">
+                  <b>{niceName(b.broughtByName)}</b>: {b.item}
+                  <span className="block text-xs text-slate-400">{niceName(b.byName)} verdi</span>
+                </span>
+                {admin && (
+                  <button onClick={() => confirm('Bu ekstra puan silinsin mi?') && act(removeErrand(b.id))} className="px-1 text-slate-400" aria-label="Ekstra puanı sil">✕</button>
+                )}
+              </li>
+            ))}
+          </ul>
         )}
       </section>
 
@@ -296,5 +317,74 @@ export default function Errands() {
         </section>
       )}
     </div>
+  )
+}
+
+// Kendine puan veremezsin; sebep zorunlu ve herkese görünür.
+function BonusForm({ uid, name }) {
+  const [open, setOpen] = useState(false)
+  const [users, setUsers] = useState([])
+  const [to, setTo] = useState('')
+  const [reason, setReason] = useState('')
+  const [points, setPoints] = useState(1)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => (open ? subscribeUsers(setUsers) : undefined), [open])
+
+  const submit = async (e) => {
+    e.preventDefault()
+    const person = users.find((u) => (u.uid || u.id) === to)
+    if (!person) return setError('Kime vereceğini seç.')
+    if (!reason.trim()) return setError('Sebebini yaz.')
+    setError('')
+    setBusy(true)
+    try {
+      await giveBonus({ reason, points, to: { uid: to, name: person.name }, uid, name })
+      setOpen(false)
+      setTo('')
+      setReason('')
+      setPoints(1)
+    } catch {
+      setError('Verilemedi, tekrar dene.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (!open)
+    return (
+      <button onClick={() => setOpen(true)} className="btn-ghost mt-4 w-full py-2.5 text-sm">⭐ Ekstra iyilik puanı ver</button>
+    )
+  return (
+    <form onSubmit={submit} className="mt-4 space-y-3 border-t border-white/10 pt-4">
+      <select className="input" value={to} onChange={(e) => setTo(e.target.value)} aria-label="Kime">
+        <option value="">Kime?</option>
+        {users
+          .filter((u) => (u.uid || u.id) !== uid)
+          .map((u) => (
+            <option key={u.uid || u.id} value={u.uid || u.id}>{niceName(u.name)}</option>
+          ))}
+      </select>
+      <input className="input" placeholder="Sebebi ne? (Örn: Bulaşıkları yıkadı)" maxLength={80} value={reason} onChange={(e) => setReason(e.target.value)} />
+      <div className="grid grid-cols-3 gap-2">
+        {[1, 2, 3].map((n) => (
+          <button
+            key={n}
+            type="button"
+            onClick={() => setPoints(n)}
+            aria-pressed={points === n}
+            className={`rounded-xl border py-2.5 font-bold ${points === n ? 'border-gold-400/70 bg-gold-500/20 text-gold-200' : 'border-white/10 bg-white/5'}`}
+          >
+            +{n}
+          </button>
+        ))}
+      </div>
+      {error && <p className="text-sm text-rose-400" role="alert">{error}</p>}
+      <div className="flex gap-2">
+        <button type="button" onClick={() => setOpen(false)} className="btn-ghost flex-1 py-2.5 text-sm">Vazgeç</button>
+        <button disabled={busy} className="btn-gold flex-1 py-2.5 text-sm">Ver</button>
+      </div>
+    </form>
   )
 }
