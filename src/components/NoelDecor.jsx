@@ -1,4 +1,5 @@
 // 🎄 Yılbaşı teması dekoru: arka planda yumuşak, bulanık sıcak ışık parıltıları
+// Telefonu yormasın diye blur filtresi değil gradyan kullanılır, yalnız opaklık oynar.
 // (odaklanmamış ağaç ışığı hissi). Göze batmadan sıcaklık verir.
 export default function NoelDecor() {
   const bokeh = [
@@ -16,21 +17,20 @@ export default function NoelDecor() {
         <span
           key={i}
           className="noel-bokeh"
-          style={{ left: b.l, top: b.t, width: b.s, height: b.s, background: b.c, animationDelay: `${i * 0.7}s` }}
+          style={{ left: b.l, top: b.t, width: b.s * 1.5, height: b.s * 1.5, background: `radial-gradient(circle, ${b.c} 15%, transparent 70%)`, animationDelay: `${i * 0.7}s` }}
         />
       ))}
       <style>{`
         .noel-bokeh {
           position: absolute;
           border-radius: 9999px;
-          filter: blur(30px);
           opacity: 0.2;
           transform: translate(-50%, -50%);
           animation: noelGlow 5s ease-in-out infinite;
         }
         @keyframes noelGlow {
-          0%, 100% { opacity: 0.12; transform: translate(-50%, -50%) scale(0.9); }
-          50% { opacity: 0.28; transform: translate(-50%, -50%) scale(1.06); }
+          0%, 100% { opacity: 0.12; }
+          50% { opacity: 0.28; }
         }
         @media (prefers-reduced-motion: reduce) {
           .noel-bokeh { animation: none; opacity: 0.18; }
