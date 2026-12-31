@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext.jsx'
 import { ensureFamiliesSeeded, subscribeFamilies } from '../lib/families.js'
 import { computeSettlement, formatTL, subscribeExpenses } from '../lib/expenses.js'
 import { subscribeLedger, sumLedger } from '../lib/tombala.js'
-import { subscribeErrands } from '../lib/errands.js'
+import { canConfirm, subscribeErrands } from '../lib/errands.js'
 import { useLiveGames } from '../lib/live.js'
 import { subscribeQueue } from '../lib/music.js'
 
@@ -21,7 +21,7 @@ const ACTIONS = [
 ]
 
 export default function Home() {
-  const { profile, admin } = useAuth()
+  const { user, profile, admin } = useAuth()
   const [families, setFamilies] = useState([])
   const [expenses, setExpenses] = useState([])
   const [ledger, setLedger] = useState([])
@@ -53,11 +53,13 @@ export default function Home() {
   const myBalance = settlement.perFamily[profile?.familyId]?.balance ?? 0
 
   const debt = Math.round(myBalance)
-  const waiting = errands.filter((e) => e.status !== 'done' && Date.now() - (e.addedAt || 0) < 12 * 3600000)
+  const waiting = errands.filter((e) => e.status === 'open' && Date.now() - (e.addedAt || 0) < 12 * 3600000)
+  const arrived = errands.filter((e) => canConfirm(e, user.uid, false)) // yalnız isteyene sor, yöneticiye değil
   const song = queue[0]
 
   const now = [
     ...Object.entries(live).map(([to, text]) => ({ to, icon: GAME_ICONS[to], text })),
+    ...arrived.slice(0, 3).map((e) => ({ id: e.id, to: '/getir', icon: '🔔', text: `${e.item.charAt(0).toLocaleUpperCase('tr')}${e.item.slice(1)} geldi mi? Onayla` })),
     ...(waiting.length
       ? [{ to: '/getir', icon: '🙋', text: waiting.length === 1 ? `${firstName(waiting[0].byName)} istiyor: ${waiting[0].item}` : `Mutfaktan ${waiting.length} şey bekleniyor` }]
       : []),
@@ -79,7 +81,7 @@ export default function Home() {
           <h2 className="font-display font-bold text-gold-200">Şu an</h2>
           <ul className="mt-1 divide-y divide-white/10">
             {now.map((n) => (
-              <li key={n.to}>
+              <li key={n.id || n.to}>
                 <Link to={n.to} className="flex items-center gap-3 py-3">
                   <span className="text-xl">{n.icon}</span>
                   <span className="flex-1 min-w-0 truncate font-semibold">{n.text}</span>

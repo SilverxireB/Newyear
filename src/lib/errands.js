@@ -5,6 +5,7 @@ import {
   deleteField,
   doc,
   onSnapshot,
+  runTransaction,
   serverTimestamp,
   updateDoc,
 } from 'firebase/firestore'
@@ -38,15 +39,34 @@ export async function toggleAlsoWant(id, uid, name, isIn) {
   })
 }
 
-// "Ben getirdim" — isteği geçmişe taşı, getirene puan (kaç kişiye getirdiyse).
-export async function bringErrand(id, uid, name) {
-  await updateDoc(doc(db, 'errands', id), {
-    status: 'done',
-    broughtByUid: uid,
-    broughtByName: name || 'biri',
-    doneAt: Date.now(),
+const change = (id, fn) =>
+  runTransaction(db, async (tx) => {
+    const ref = doc(db, 'errands', id)
+    const snap = await tx.get(ref)
+    if (!snap.exists()) return
+    const next = fn(snap.data())
+    if (next) tx.set(ref, next)
   })
-}
+
+// "Ben getirdim": puan hemen yazılmaz, isteyenin onayı beklenir (status: open → pending → done).
+export const bringErrand = (id, uid, name) =>
+  change(id, (e) =>
+    e.status === 'open' ? { ...e, status: 'pending', broughtByUid: uid, broughtByName: name || 'biri', broughtAt: Date.now() } : null,
+  )
+
+export const confirmErrand = (id) => change(id, (e) => (e.status === 'pending' ? { ...e, status: 'done', doneAt: Date.now() } : null))
+
+// Gelmedi (ya da getiren vazgeçti): istek yeniden açılır.
+export const reopenErrand = (id) =>
+  change(id, (e) => {
+    if (e.status !== 'pending') return null
+    const { broughtByUid, broughtByName, broughtAt, ...rest } = e
+    return { ...rest, status: 'open' }
+  })
+
+// İsteyen ya da "bana da" diyen onaylar; getiren kendi puanını onaylayamaz.
+export const canConfirm = (e, uid, admin) =>
+  e.status === 'pending' && e.broughtByUid !== uid && (admin || e.byUid === uid || uid in (e.alsoWant || {}))
 
 export async function removeErrand(id) {
   await deleteDoc(doc(db, 'errands', id))

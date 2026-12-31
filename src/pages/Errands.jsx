@@ -3,8 +3,11 @@ import { useAuth } from '../context/AuthContext.jsx'
 import {
   addErrand,
   bringErrand,
+  canConfirm,
+  confirmErrand,
   kindnessBoard,
   removeErrand,
+  reopenErrand,
   requestBoard,
   servedCount,
   subscribeErrands,
@@ -83,6 +86,7 @@ export default function Errands() {
     () => errands.filter((e) => e.status !== 'done').sort((a, b) => (a.addedAt || 0) - (b.addedAt || 0)),
     [errands],
   )
+  const act = (action) => action.catch(() => alert('Olmadı, internetini kontrol edip tekrar dene.'))
   const done = useMemo(
     () => errands.filter((e) => e.status === 'done').sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0)),
     [errands],
@@ -109,7 +113,7 @@ export default function Errands() {
     <div className="space-y-5">
       <div>
         <h1 className="font-display text-2xl font-bold">🙋 Bir şey iste</h1>
-        <p className="text-slate-400 text-sm">İstediğine dokun, herkes görsün. Mutfağa kalkan getirir.</p>
+        <p className="text-slate-400 text-sm">İstediğine dokun, herkes görsün. Getirene puan, isteyen “Geldi” deyince yazılır.</p>
       </div>
 
       {err && (
@@ -165,7 +169,7 @@ export default function Errands() {
                     {also.length > 0 && ` · +${also.length} kişi (${also.map(([, n]) => niceName(n)).join(', ')})`}
                   </div>
                 </div>
-                {(mine || admin) && (
+                {((mine && e.status === 'open') || admin) && (
                   <button
                     onClick={() => removeErrand(e.id)}
                     className="text-slate-500 hover:text-rose-400 text-sm px-1 shrink-0"
@@ -175,6 +179,26 @@ export default function Errands() {
                   </button>
                 )}
               </div>
+              {e.status === 'pending' ? (
+                <div className="rounded-lg border border-gold-400/40 bg-gold-500/10 p-3">
+                  <p className="text-sm font-semibold">
+                    {canConfirm(e, uid, admin)
+                      ? `${niceName(e.broughtByName)} getirdiğini söylüyor. Geldi mi?`
+                      : e.broughtByUid === uid
+                        ? 'Onay bekleniyor. İsteyen “Geldi” deyince puanın yazılacak.'
+                        : `${niceName(e.broughtByName)} getirdi, onay bekleniyor.`}
+                  </p>
+                  {canConfirm(e, uid, admin) && (
+                    <div className="mt-2 flex gap-2">
+                      <button onClick={() => act(reopenErrand(e.id))} className="btn-ghost flex-1 py-2.5 text-sm">❌ Gelmedi</button>
+                      <button onClick={() => act(confirmErrand(e.id))} className="btn-gold flex-1 py-2.5 text-sm">✅ Geldi</button>
+                    </div>
+                  )}
+                  {e.broughtByUid === uid && (
+                    <button onClick={() => act(reopenErrand(e.id))} className="mt-1 py-1 text-xs text-slate-300 underline">Yanlış bastım, geri al</button>
+                  )}
+                </div>
+              ) : (
               <div className="flex items-center gap-2">
                 {!mine && (
                   <button
@@ -188,13 +212,19 @@ export default function Errands() {
                     {iWant ? '✓ Bana da (vazgeç)' : '🙋 Bana da'}
                   </button>
                 )}
-                <button
-                  onClick={() => bringErrand(e.id, uid, profile?.name)}
-                  className="flex-1 btn-gold py-2 text-xs"
-                >
-                  ✅ Ben getirdim{total > 1 ? ` (${total} kişiye)` : ''}
-                </button>
+                {/* Kendi isteğini tek başına getirene puan yok; onaylayacak kimse de olmaz. */}
+                {mine && also.length === 0 ? (
+                  <p className="text-xs text-slate-300">Birinin getirmesi bekleniyor. Gerek kalmadıysa ✕’e bas.</p>
+                ) : (
+                  <button
+                    onClick={() => act(bringErrand(e.id, uid, profile?.name))}
+                    className="flex-1 btn-gold py-2 text-xs"
+                  >
+                    ✅ Ben getirdim{total > 1 ? ` (${total} kişiye)` : ''}
+                  </button>
+                )}
               </div>
+              )}
             </div>
           )
         })}
