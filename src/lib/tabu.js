@@ -30,6 +30,7 @@ export async function resetTabuGame() {
     timeLeft: 60,
     expiresAt: null,
     playedCards: [],
+    players: {},
   })
 }
 
@@ -50,7 +51,6 @@ export async function startTabuRound(uid, card, duration) {
   await updateDoc(GAME(), {
     status: 'playing',
     startedBy: uid,
-    watchers: {}, // bu turda kartı açan denetçiler {uid: isim}
     activeCard: card,
     playedCards: arrayUnion(card.word), // aynı kart gece boyu kimseye tekrar gelmesin
     round: { correct: 0, pass: 0, tabu: 0 },
@@ -59,8 +59,8 @@ export async function startTabuRound(uid, card, duration) {
   })
 }
 
-// Rakip takımdan denetçi: kartı görür, adı herkese görünür.
-export const watchTabuCard = (uid, name) => updateDoc(GAME(), { [`watchers.${uid}`]: name || 'Biri' })
+// Oyuncular: players = {uid: {n: isim, t: takım sırası}}. Kelimeyi anlatan ve rakip takım görür.
+export const joinTabuTeam = (uid, name, team) => updateDoc(GAME(), { [`players.${uid}`]: { n: name || 'Biri', t: team } })
 
 // Cevap (doğru, pas, tabu)
 export async function submitTabuAnswer(type, newCard, currentRound) {

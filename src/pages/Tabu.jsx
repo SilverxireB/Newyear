@@ -5,6 +5,7 @@ import { TABU_DECK } from '../data/tabuDeck.js'
 import { subscribeSettings } from '../lib/settings.js'
 import {
   endTabuRound,
+  joinTabuTeam,
   nextTabuTurn,
   pauseTabuRound,
   resetTabuGame,
@@ -13,7 +14,6 @@ import {
   submitTabuAnswer,
   subscribeTabuGame,
   updateTabuSettings,
-  watchTabuCard,
 } from '../lib/tabu.js'
 
 const DURATIONS = [60, 90, 120]
@@ -52,6 +52,7 @@ export default function Tabu() {
 
   const isNarrator = game?.startedBy === user?.uid
   const canStart = !settings.tabuAdminOnly || admin
+  const myTurn = game?.players?.[user?.uid]?.t === game?.turn
   const isAdmin = admin
 
   // Sayaç Mantığı
@@ -100,7 +101,7 @@ export default function Tabu() {
   }
 
   const startRound = async () => {
-    if (!canStart) return
+    if (!canStart || (!myTurn && !settings.tabuAdminOnly)) return
     await startTabuRound(user.uid, getNextCard(), game.duration)
   }
 
@@ -121,13 +122,16 @@ export default function Tabu() {
 
   if (!game) return <div className="p-4 text-slate-400">Yükleniyor...</div>
 
+  const players = game.players || {}
+  const myTeam = players[user.uid]?.t ?? null
+  const picker = <TeamPicker game={game} myTeam={myTeam} uid={user.uid} name={profile?.name} />
+
   // ---- EKRANLAR ----
   
   if (game.status === 'playing' || game.status === 'paused') {
     const isPaused = game.status === 'paused'
-    const watchers = game.watchers || {}
-    const watching = user.uid in watchers
-    const seesCard = isNarrator || watching // kelimeyi başka kimse görmez
+    const watching = myTeam != null && myTeam !== game.turn // rakip takım denetler
+    const seesCard = isNarrator || watching // anlatanın takımı kelimeyi görmez
     const team = game.teams[game.turn].name
     return (
       <div className="space-y-4">
@@ -158,26 +162,14 @@ export default function Tabu() {
             ))}
           </ul>
         </div>
+        ) : myTeam == null ? (
+          picker
         ) : (
           <div className="card p-6 text-center">
             <div className="text-5xl">🙈</div>
-            <h2 className="mt-2 font-display text-xl font-bold">Kelime gizli</h2>
-            <p className="mt-1 text-sm text-slate-300">
-              {team} takımındaysan anlatanı dinle ve tahmin et!
-            </p>
-            <button
-              onClick={() =>
-                confirm(`${team} takımında DEĞİLSEN aç. Kelimeyi göreceksin ve adın herkese görünecek. Açılsın mı?`) &&
-                watchTabuCard(user.uid, profile?.name).catch(() => alert('Açılamadı, tekrar dene.'))
-              }
-              className="btn-ghost mt-4 w-full py-3 text-sm"
-            >
-              👀 Rakip takımdanım, denetleyeceğim
-            </button>
+            <h2 className="mt-2 font-display text-xl font-bold">Senin takımın anlatıyor</h2>
+            <p className="mt-1 text-sm text-slate-300">Kelime sende gizli. Anlatanı dinle, tahmin et!</p>
           </div>
-        )}
-        {Object.keys(watchers).length > 0 && (
-          <p className="text-center text-xs text-slate-300">👀 Kelimeyi gören denetçiler: {Object.values(watchers).join(', ')}</p>
         )}
 
         {isNarrator ? (
@@ -263,6 +255,7 @@ export default function Tabu() {
   // setup
   return (
     <div className="space-y-4">
+      {picker}
       <div className="card p-4 space-y-3">
         <div className="flex items-center justify-between">
           <h1 className="font-display font-bold text-lg">🃏 Tabu</h1>
@@ -330,7 +323,11 @@ export default function Tabu() {
           Sıra: <b>{game.teams[game.turn].name}</b> takımında.
         </p>
         
-        {canStart ? (
+        {canStart && !myTurn && !settings.tabuAdminOnly ? (
+          <p className="rounded-lg border border-white/10 bg-night-900/50 p-3 text-sm text-slate-300">
+            {myTeam == null ? 'Önce yukarıdan takımını seç.' : `${game.teams[game.turn].name} takımından anlatacak kişi kendi telefonundan başlatacak.`}
+          </p>
+        ) : canStart ? (
           <button onClick={startRound} className="btn-gold w-full py-3.5">
             ▶️ Ben anlatıyorum, başlat ({game.duration} sn)
           </button>
@@ -374,3 +371,42 @@ function Scoreboard({ teams, turn }) {
     </div>
   )
 }
+
+// Herkes takımını kendisi seçer. Tur sürerken takım değişmez (kelimeyi görüp geri dönülmesin).
+function TeamPicker({ game, myTeam, uid, name }) {
+  const players = Object.entries(game.players || {})
+  return (
+    <div className={`card p-4 ${myTeam == null ? 'border-gold-400/60' : ''}`}>
+      <h2 className="font-display font-bold">{myTeam == null ? '👇 Hangi takımdasın?' : '👥 Takımlar'}</h2>
+      <p className="text-xs text-slate-300">
+        {myTeam == null ? 'Kelime, anlatanın takımına görünmez. Doğru takımı seç.' : 'Değiştirmek istersen öbür takıma dokun.'}
+      </p>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        {game.teams.map((t, i) => {
+          const members = players.filter(([, p]) => p.t === i)
+          const mine = myTeam === i
+          return (
+            <button
+              key={i}
+              onClick={() => !mine && joinTabuTeam(uid, name, i).catch(() => alert('Seçilemedi, tekrar dene.'))}
+              aria-pressed={mine}
+              className={`min-w-0 rounded-xl border p-3 text-left ${mine ? 'border-gold-400/70 bg-gold-500/20' : 'border-white/15 bg-white/5'}`}
+            >
+              <b className="block truncate">{mine && '✓ '}{t.name}</b>
+              <span className="mt-1 block break-words text-xs text-slate-300">
+                {members.length ? members.map(([id, p]) => (id === uid ? 'Sen' : niceName(p.n))).join(', ') : 'Henüz kimse yok'}
+              </span>
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+const niceName = (s = '') =>
+  s
+    .split(' ')
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toLocaleUpperCase('tr') + w.slice(1).toLocaleLowerCase('tr'))
+    .join(' ')
