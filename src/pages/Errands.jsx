@@ -3,14 +3,17 @@ import { subscribeUsers } from '../lib/users.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import {
   addErrand,
-  bringErrand,
-  canConfirm,
-  confirmErrand,
+  addOffer,
+  approveClaim,
+  claimErrand,
+  claimsOf,
   giveBonus,
   isBonus,
   kindnessBoard,
   removeErrand,
-  reopenErrand,
+  isOffer,
+  okCount,
+  unclaimErrand,
   requestBoard,
   servedCount,
   subscribeErrands,
@@ -113,11 +116,17 @@ export default function Errands() {
     }
   }
 
+  const offer = () => {
+    const item = input.trim()
+    if (item) act(addOffer({ item, uid, name: profile?.name }).then(() => setInput('')))
+  }
+  const claimProps = { uid, name: profile?.name, act }
+
   return (
     <div className="space-y-5">
       <div>
         <h1 className="font-display text-2xl font-bold">🙋 Bir şey iste</h1>
-        <p className="text-slate-400 text-sm">İstediğine dokun, herkes görsün. Getirene puan, isteyen “Geldi” deyince yazılır.</p>
+        <p className="text-slate-400 text-sm">İstediğine dokun, herkes görsün. Getiren “Ben getirdim” der, onaylayan her kişi ona 1 puan kazandırır.</p>
       </div>
 
       {err && (
@@ -140,6 +149,9 @@ export default function Errands() {
             İste
           </button>
         </div>
+        {input.trim() && (
+          <button onClick={offer} className="btn-ghost w-full py-2.5 text-sm">🙌 Kimse istemedi ama ben bunu getirdim</button>
+        )}
         <div className="flex flex-wrap gap-2">
           {QUICK.map((q) => (
             <button
@@ -161,7 +173,6 @@ export default function Errands() {
           const also = Object.entries(e.alsoWant || {})
           const iWant = !!(e.alsoWant && uid in e.alsoWant)
           const mine = e.byUid === uid
-          const total = servedCount(e)
           return (
             <div key={e.id} className="card p-3 space-y-2">
               <div className="flex items-start gap-2">
@@ -183,52 +194,24 @@ export default function Errands() {
                   </button>
                 )}
               </div>
-              {e.status === 'pending' ? (
-                <div className="rounded-lg border border-gold-400/40 bg-gold-500/10 p-3">
-                  <p className="text-sm font-semibold">
-                    {canConfirm(e, uid, admin)
-                      ? `${niceName(e.broughtByName)} getirdiğini söylüyor. Geldi mi?`
-                      : e.broughtByUid === uid
-                        ? 'Onay bekleniyor. İsteyen “Geldi” deyince puanın yazılacak.'
-                        : `${niceName(e.broughtByName)} getirdi, onay bekleniyor.`}
-                  </p>
-                  {canConfirm(e, uid, admin) && (
-                    <div className="mt-2 flex gap-2">
-                      <button onClick={() => act(reopenErrand(e.id))} className="btn-ghost flex-1 py-2.5 text-sm">❌ Gelmedi</button>
-                      <button onClick={() => act(confirmErrand(e.id))} className="btn-gold flex-1 py-2.5 text-sm">✅ Geldi</button>
-                    </div>
-                  )}
-                  {e.broughtByUid === uid && (
-                    <button onClick={() => act(reopenErrand(e.id))} className="mt-1 py-1 text-xs text-slate-300 underline">Yanlış bastım, geri al</button>
-                  )}
-                </div>
-              ) : (
+              <Claims e={e} {...claimProps} />
               <div className="flex items-center gap-2">
                 {!mine && (
                   <button
-                    onClick={() => toggleAlsoWant(e.id, uid, profile?.name, iWant)}
-                    className={`flex-1 py-2 rounded-lg text-xs font-semibold border transition ${
-                      iWant
-                        ? 'bg-gold-500/20 text-gold-200 border-gold-400/40'
-                        : 'bg-white/5 text-slate-300 border-white/10'
+                    onClick={() => act(toggleAlsoWant(e.id, uid, profile?.name, iWant))}
+                    className={`flex-1 py-2.5 rounded-lg text-xs font-semibold border transition ${
+                      iWant ? 'bg-gold-500/20 text-gold-200 border-gold-400/40' : 'bg-white/5 text-slate-300 border-white/10'
                     }`}
                   >
                     {iWant ? '✓ Bana da (vazgeç)' : '🙋 Bana da'}
                   </button>
                 )}
-                {/* Kendi isteğini tek başına getirene puan yok; onaylayacak kimse de olmaz. */}
-                {mine && also.length === 0 ? (
-                  <p className="text-xs text-slate-300">Birinin getirmesi bekleniyor. Gerek kalmadıysa ✕’e bas.</p>
-                ) : (
-                  <button
-                    onClick={() => act(bringErrand(e.id, uid, profile?.name))}
-                    className="flex-1 btn-gold py-2 text-xs"
-                  >
-                    ✅ Ben getirdim{total > 1 ? ` (${total} kişiye)` : ''}
+                {!claimsOf(e)[uid] && (
+                  <button onClick={() => act(claimErrand(e.id, uid, profile?.name))} className="flex-1 btn-gold py-2.5 text-xs">
+                    ✅ Ben getirdim
                   </button>
                 )}
               </div>
-              )}
             </div>
           )
         })}
@@ -237,7 +220,7 @@ export default function Errands() {
       {/* İyilik puanı sıralaması */}
       <section className="card p-4">
         <h2 className="font-display font-bold mb-1">🏅 İyilik Puanı</h2>
-        <p className="text-xs text-slate-500 mb-3">En çok koşturan (getiren)</p>
+        <p className="text-xs text-slate-500 mb-3">Her onay 1 puan</p>
         {board.length > 0 ? (
           <ul className="space-y-2">
             {board.slice(0, 8).map((r, i) => (
@@ -295,23 +278,31 @@ export default function Errands() {
         <section className="space-y-2">
           <h2 className="font-display font-bold text-sm text-slate-300 px-1">Getirildi ({done.length})</h2>
           {done.slice(0, 25).map((e) => (
-            <div key={e.id} className="card p-2.5 flex items-center gap-3">
-              <span className="text-lg">✅</span>
-              <div className="min-w-0 flex-1">
-                <div className="text-sm font-medium truncate">{capTr(e.item)}</div>
-                <div className="text-xs text-slate-400 truncate">
-                  {niceName(e.broughtByName)} getirdi{servedCount(e) > 1 ? ` · ${servedCount(e)} kişiye` : ''}
+            <div key={e.id} className="card p-3 space-y-2">
+              <div className="flex items-center gap-3">
+                <span className="text-xl">{itemIcon(e.item)}</span>
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-semibold break-words">{capTr(e.item)}</div>
+                  <div className="text-xs text-slate-400 truncate">
+                    {e.claims
+                      ? isOffer(e) ? 'İstenmeden getirildi' : `İsteyen: ${niceName(e.byName)}`
+                      : `${niceName(e.broughtByName)} getirdi${servedCount(e) > 1 ? ` · ${servedCount(e)} kişiye` : ''}`}
+                  </div>
                 </div>
+                {e.claims && !e.claims[uid] && !isOffer(e) && (
+                  <button onClick={() => act(claimErrand(e.id, uid, profile?.name))} className="shrink-0 py-1 text-xs text-gold-300">Ben de getirdim</button>
+                )}
+                {admin && (
+                  <button
+                    onClick={() => confirm('Bu kayıt ve puanları silinsin mi?') && act(removeErrand(e.id))}
+                    className="text-slate-500 hover:text-rose-400 text-sm px-1 shrink-0"
+                    aria-label="Sil"
+                  >
+                    ✕
+                  </button>
+                )}
               </div>
-              {admin && (
-                <button
-                  onClick={() => removeErrand(e.id)}
-                  className="text-slate-500 hover:text-rose-400 text-sm px-1 shrink-0"
-                  aria-label="Sil"
-                >
-                  ✕
-                </button>
-              )}
+              <Claims e={e} {...claimProps} />
             </div>
           ))}
         </section>
@@ -386,5 +377,43 @@ function BonusForm({ uid, name }) {
         <button disabled={busy} className="btn-gold flex-1 py-2.5 text-sm">Ver</button>
       </div>
     </form>
+  )
+}
+
+// "Ben getirdim" diyenler. Getiren dışında herkes onaylayabilir; onay geri alınabilir.
+function Claims({ e, uid, name, act }) {
+  const rows = Object.entries(claimsOf(e)).sort((a, b) => a[1].at - b[1].at)
+  if (!rows.length || (e.status === 'done' && !e.claims)) return null
+  return (
+    <ul className="space-y-1.5">
+      {rows.map(([id, c]) => {
+        const n = okCount(c)
+        const mine = id === uid
+        const iOk = !!c.ok?.[uid]
+        return (
+          <li key={id} className="flex items-center gap-2 rounded-lg border border-gold-400/30 bg-gold-500/10 px-3 py-2 text-sm">
+            <span className="min-w-0 flex-1">
+              <b>{mine ? 'Sen' : niceName(c.n)}</b> {mine ? 'getirdin' : 'getirdi'}
+              {n > 0 && <b className="text-gold-300"> +{n}</b>}
+              <span className="block text-xs text-slate-300">
+                {n ? `Onaylayan: ${Object.values(c.ok).map((x) => niceName(x).split(' ')[0]).join(', ')}` : 'Henüz onay yok'}
+              </span>
+            </span>
+            {!mine && (
+              <button
+                onClick={() => act(approveClaim(e.id, id, uid, name, !iOk))}
+                aria-pressed={iOk}
+                className={`shrink-0 rounded-lg px-3 py-2 text-xs font-bold ${iOk ? 'border border-emerald-400/40 bg-emerald-500/20 text-emerald-200' : 'bg-gold-500 text-night-950'}`}
+              >
+                {iOk ? '✓ Onayladın' : '👍 Onayla'}
+              </button>
+            )}
+            {mine && n === 0 && !isOffer(e) && (
+              <button onClick={() => act(unclaimErrand(e.id, uid))} className="shrink-0 py-1 text-xs text-slate-300 underline">Geri al</button>
+            )}
+          </li>
+        )
+      })}
+    </ul>
   )
 }

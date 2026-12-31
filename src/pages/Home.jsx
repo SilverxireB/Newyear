@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext.jsx'
 import { ensureFamiliesSeeded, subscribeFamilies } from '../lib/families.js'
 import { computeSettlement, formatTL, subscribeExpenses } from '../lib/expenses.js'
 import { subscribeLedger, sumLedger } from '../lib/tombala.js'
-import { canConfirm, subscribeErrands } from '../lib/errands.js'
+import { claimsOf, isOpen, needsMyOk, subscribeErrands } from '../lib/errands.js'
 import { useLiveGames } from '../lib/live.js'
 import { subscribeQueue } from '../lib/music.js'
 
@@ -53,8 +53,8 @@ export default function Home() {
   const myBalance = settlement.perFamily[profile?.familyId]?.balance ?? 0
 
   const debt = Math.round(myBalance)
-  const waiting = errands.filter((e) => e.status === 'open' && Date.now() - (e.addedAt || 0) < 12 * 3600000)
-  const arrived = errands.filter((e) => canConfirm(e, user.uid, false)) // yalnız isteyene sor, yöneticiye değil
+  const waiting = errands.filter((e) => isOpen(e) && !Object.keys(claimsOf(e)).length && Date.now() - (e.addedAt || 0) < 12 * 3600000)
+  const arrived = errands.filter((e) => needsMyOk(e, user.uid))
   const song = queue[0]
 
   const now = [

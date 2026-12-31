@@ -48,25 +48,63 @@ const change = (id, fn) =>
     if (next) tx.set(ref, next)
   })
 
-// "Ben getirdim": puan hemen yazılmaz, isteyenin onayı beklenir (status: open → pending → done).
-export const bringErrand = (id, uid, name) =>
-  change(id, (e) =>
-    e.status === 'open' ? { ...e, status: 'pending', broughtByUid: uid, broughtByName: name || 'biri', broughtAt: Date.now() } : null,
-  )
+// Getirdim diyenler: claims = {uid: {n: isim, at, ok: {onaylayan uid: isim}}}. Her onay getirene 1 puan.
+// Eski kayıt: tek getiren broughtBy… alanlarında; onay bekliyorsa claims'e çevrilir.
+export const claimsOf = (e) =>
+  e.claims || (e.status === 'pending' ? { [e.broughtByUid]: { n: e.broughtByName, at: e.broughtAt || 0, ok: {} } } : {})
+export const okCount = (c) => Object.keys(c.ok || {}).length
+export const isOpen = (e) => e.status !== 'done'
+// İstenmeden getirilen: kind 'offer', istek sayılmaz.
+export const isOffer = (e) => e.kind === 'offer'
 
-export const confirmErrand = (id) => change(id, (e) => (e.status === 'pending' ? { ...e, status: 'done', doneAt: Date.now() } : null))
+// En az bir onay varsa istek kapanır, onay geri alınırsa yeniden açılır.
+const withClaims = (e, claims) => {
+  const { broughtByUid, broughtByName, broughtAt, ...rest } = e
+  const done = isOffer(e) || Object.values(claims).some((c) => okCount(c) > 0)
+  return { ...rest, claims, status: done ? 'done' : 'open', doneAt: done ? e.doneAt || Date.now() : null }
+}
+const without = (obj, key) => Object.fromEntries(Object.entries(obj).filter(([k]) => k !== key))
+// Eski usul tek onayla kapanmış kayda dokunma, puanı sabit.
+const isOld = (e) => e.status === 'done' && !e.claims
 
-// Gelmedi (ya da getiren vazgeçti): istek yeniden açılır.
-export const reopenErrand = (id) =>
+export const claimErrand = (id, uid, name) =>
   change(id, (e) => {
-    if (e.status !== 'pending') return null
-    const { broughtByUid, broughtByName, broughtAt, ...rest } = e
-    return { ...rest, status: 'open' }
+    const claims = claimsOf(e)
+    return isOld(e) || claims[uid] ? null : withClaims(e, { ...claims, [uid]: { n: name || 'biri', at: Date.now(), ok: {} } })
   })
 
-// İsteyen ya da "bana da" diyen onaylar; getiren kendi puanını onaylayamaz.
-export const canConfirm = (e, uid, admin) =>
-  e.status === 'pending' && e.broughtByUid !== uid && (admin || e.byUid === uid || uid in (e.alsoWant || {}))
+export const unclaimErrand = (id, uid) =>
+  change(id, (e) => {
+    const claims = claimsOf(e)
+    return claims[uid] && !okCount(claims[uid]) ? withClaims(e, without(claims, uid)) : null
+  })
+
+// Getiren kendini onaylayamaz.
+export const approveClaim = (id, claimUid, uid, name, on) =>
+  change(id, (e) => {
+    const c = claimsOf(e)[claimUid]
+    if (isOld(e) || !c || claimUid === uid) return null
+    const ok = on ? { ...c.ok, [uid]: name || 'biri' } : without(c.ok || {}, uid)
+    return withClaims(e, { ...claimsOf(e), [claimUid]: { ...c, ok } })
+  })
+
+export const addOffer = ({ item, uid, name }) =>
+  addDoc(collection(db, 'errands'), {
+    kind: 'offer',
+    item: item.trim(),
+    byUid: uid,
+    byName: name || 'biri',
+    alsoWant: {},
+    claims: { [uid]: { n: name || 'biri', at: Date.now(), ok: {} } },
+    status: 'done',
+    addedAt: Date.now(),
+    doneAt: Date.now(),
+    createdAt: serverTimestamp(),
+  })
+
+// İsteyen kişiye ana sayfada sor: getirdim diyen var, henüz kimseyi onaylamadı.
+export const needsMyOk = (e, uid) =>
+  isOpen(e) && (e.byUid === uid || uid in (e.alsoWant || {})) && Object.keys(claimsOf(e)).some((c) => c !== uid)
 
 // Sebepli ekstra iyilik puanı. Aynı koleksiyonda durur (yeni kural GEREKMEZ, sıfırlama da kapsar).
 export const isBonus = (e) => e.kind === 'bonus'
@@ -98,12 +136,15 @@ export function servedCount(e) {
 // İyilik puanı sıralaması: geçmiş kayıtlardan getirene göre topla.
 export function kindnessBoard(errands) {
   const by = {}
+  const add = (uid, name, points, trips) => {
+    const t = (by[uid] ??= { uid, name: name || 'biri', points: 0, trips: 0 })
+    t.points += points
+    t.trips += trips
+  }
   for (const e of errands) {
-    if (e.status !== 'done' || !e.broughtByUid) continue
-    const k = e.broughtByUid
-    if (!by[k]) by[k] = { uid: k, name: e.broughtByName || 'biri', points: 0, trips: 0 }
-    by[k].points += isBonus(e) ? e.points : servedCount(e)
-    if (!isBonus(e)) by[k].trips += 1
+    if (isBonus(e)) add(e.broughtByUid, e.broughtByName, e.points, 0)
+    else if (e.claims) for (const [uid, c] of Object.entries(e.claims)) okCount(c) && add(uid, c.n, okCount(c), 1)
+    else if (e.status === 'done' && e.broughtByUid) add(e.broughtByUid, e.broughtByName, servedCount(e), 1)
   }
   return Object.values(by).sort((a, b) => b.points - a.points)
 }
@@ -112,7 +153,7 @@ export function kindnessBoard(errands) {
 export function requestBoard(errands) {
   const by = {}
   for (const e of errands) {
-    if (!e.byUid || isBonus(e)) continue
+    if (!e.byUid || isBonus(e) || isOffer(e)) continue
     const k = e.byUid
     if (!by[k]) by[k] = { uid: k, name: e.byName || 'biri', count: 0 }
     by[k].count += 1
