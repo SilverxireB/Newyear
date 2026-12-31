@@ -178,12 +178,9 @@ function Question({ game, uid, joined, join, boss, families, run, busy }) {
         </p>
       )}
       {open && (
-        <>
-          <p className="text-center font-semibold" role="status">
-            {winner ? `⚡ En hızlı doğru: ${game.players[winner].name}` : 'Kimse bilemedi 😅'}
-          </p>
-          <Board game={game} families={families} />
-        </>
+        <p className="text-center font-semibold" role="status">
+          {winner ? `⚡ En hızlı doğru: ${game.players[winner].name}` : 'Kimse bilemedi 😅'}
+        </p>
       )}
 
       {boss ? (
@@ -200,6 +197,7 @@ function Question({ game, uid, joined, join, boss, families, run, busy }) {
       ) : (
         open && <p className="text-center text-xs text-slate-300">{game.hostName} sıradaki soruya geçecek.</p>
       )}
+      {open && <Board game={game} families={families} />}
     </>
   )
 }
