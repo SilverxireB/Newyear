@@ -32,6 +32,8 @@
 - **Splash:** sinematik açılış (halka+logo+kıvılcım+harf harf başlık). Zorunlu min bekleme (eski `minWait`) KALDIRILDI — splash sadece `loading` sürerken görünür (App.jsx). Geri ekleme.
 
 ## Bilinen tuzaklar
+- `.card`, üst ve alt çubuğa `backdrop-blur` koyma: uzun listede Honor/Chrome kaydırırken satırları çizemiyor
+- Açık kalan sekme eski sürümde kalır: `UpdateNotice.jsx` haber verir (otomatik yenileme yok, müzik kesilir)
 - Müzik arka plan (Honor/Android Chrome): gizli sayfada script'in play()'i kullanıcı dokunuşu olmadan reddediliyor. DENENDİ, İŞE YARAMADI: gecikmeli yeniden başlatma, görünür oynatıcı + videodaki ▶️ (sıradaki şarkıya her seferinde dokunmak gerekti, kullanıcı çok kızdı). Tekrar deneme; oynatıcı gizli ve otomatik geçişli kalsın. Kullanıcı müziğin SİTEDE çalmasını istiyor (atlama/oylama/senkron)
 - Firestore'da owner-only read olan koleksiyonda `getDocs` çekme → permission hatası
 - Kullanıcı bazen başka AI ile de geliştiriyor: işe başlamadan `git fetch` + remote ile senkron ol

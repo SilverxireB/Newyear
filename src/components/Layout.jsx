@@ -5,6 +5,7 @@ import Fireworks from './Fireworks.jsx'
 import Snowfall from './Snowfall.jsx'
 import NoelDecor from './NoelDecor.jsx'
 import Midnight from './Midnight.jsx'
+import UpdateNotice from './UpdateNotice.jsx'
 import { DEFAULT_SETTINGS, subscribeSettings } from '../lib/settings.js'
 
 const navItems = [
@@ -34,8 +35,9 @@ export default function Layout({ children }) {
       {fx.fxSnow && <Snowfall />}
       {fx.theme === 'noel' && <NoelDecor />}
       <Midnight />
+      <UpdateNotice />
 
-      <header className="pt-safe sticky top-0 z-20 bg-night-950/70 backdrop-blur border-b border-white/10">
+      <header className="pt-safe sticky top-0 z-20 bg-night-950/95 border-b border-white/10">
         <div className="mx-auto max-w-2xl px-4 h-14 flex items-center justify-between">
           <div className="flex items-center gap-2 font-display font-bold">
             <img src="/icon-192.png" alt="" className="w-7 h-7 rounded-lg" />
@@ -77,7 +79,7 @@ export default function Layout({ children }) {
 
       <main className="flex-1 mx-auto w-full max-w-2xl px-4 py-5 pb-28">{children}</main>
 
-      <nav className="pb-safe fixed bottom-0 inset-x-0 z-20 bg-night-900/80 backdrop-blur border-t border-white/10">
+      <nav className="pb-safe fixed bottom-0 inset-x-0 z-20 bg-night-900/95 border-t border-white/10">
         <div className="mx-auto max-w-2xl px-1 grid grid-cols-6">
           {navItems.map((item) => (
             <NavItem key={item.to} {...item} />

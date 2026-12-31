@@ -28,6 +28,10 @@ export default function Snowfall() {
     })
 
     const resize = () => {
+      // Kaydırınca adres çubuğu açılıp kapanır, klavye açılır: yalnız yükseklik küçülür/az değişir.
+      // Kar baştan başlamasın diye genişlik aynıysa sadece daha uzun ekrana büyü.
+      if (window.innerWidth === w && window.innerHeight <= h) return
+      const first = window.innerWidth !== w
       w = window.innerWidth
       h = window.innerHeight
       canvas.width = w * DPR
@@ -35,6 +39,7 @@ export default function Snowfall() {
       canvas.style.width = `${w}px`
       canvas.style.height = `${h}px`
       ctx.setTransform(DPR, 0, 0, DPR, 0, 0)
+      if (!first) return
       const count = Math.round(Math.min(90, (w * h) / 16000))
       flakes = Array.from({ length: count }, () => spawn(true))
     }
