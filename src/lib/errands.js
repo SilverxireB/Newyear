@@ -102,9 +102,13 @@ export const addOffer = ({ item, uid, name }) =>
     createdAt: serverTimestamp(),
   })
 
-// İsteyen kişiye ana sayfada sor: getirdim diyen var, henüz kimseyi onaylamadı.
-export const needsMyOk = (e, uid) =>
-  isOpen(e) && (e.byUid === uid || uid in (e.alsoWant || {})) && Object.keys(claimsOf(e)).some((c) => c !== uid)
+// Benim henüz onaylamadığım, son 3 saatteki "getirdim"ler (en yeni önce). Herkese sorulur.
+export const claimsForMe = (errands, uid) =>
+  errands
+    .filter((e) => e.claims || e.status === 'pending')
+    .flatMap((e) => Object.entries(claimsOf(e)).map(([by, c]) => ({ e, by, c })))
+    .filter(({ by, c }) => by !== uid && !c.ok?.[uid] && Date.now() - (c.at || 0) < 3 * 3600000)
+    .sort((x, y) => y.c.at - x.c.at)
 
 // Sebepli ekstra iyilik puanı. Aynı koleksiyonda durur (yeni kural GEREKMEZ, sıfırlama da kapsar).
 export const isBonus = (e) => e.kind === 'bonus'

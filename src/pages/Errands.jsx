@@ -5,6 +5,7 @@ import {
   addErrand,
   addOffer,
   approveClaim,
+  claimsForMe,
   claimErrand,
   claimsOf,
   giveBonus,
@@ -120,6 +121,7 @@ export default function Errands() {
     const item = input.trim()
     if (item) act(addOffer({ item, uid, name: profile?.name }).then(() => setInput('')))
   }
+  const forMe = claimsForMe(errands, uid)
   const claimProps = { uid, name: profile?.name, act }
 
   return (
@@ -133,6 +135,28 @@ export default function Errands() {
         <div className="card p-3 text-xs text-rose-300 bg-rose-500/10 border-rose-500/30">
           İstekler açılmadı, sayfayı yenile. Düzelmezse yöneticiye söyle ({err}).
         </div>
+      )}
+
+      {/* Onaylama en üstte: aşağıda kalınca kimse bulamıyordu. */}
+      {forMe.length > 0 && (
+        <section className="card border-gold-400/50 p-4">
+          <h2 className="font-display font-bold text-gold-200">👍 Onayını bekleyenler</h2>
+          <p className="text-xs text-slate-300">Gerçekten getirdiyse onayla, 1 puan alsın.</p>
+          <ul className="mt-2 divide-y divide-white/10">
+            {forMe.slice(0, 6).map(({ e, by, c }) => (
+              <li key={e.id + by} className="flex items-center gap-3 py-2.5">
+                <span className="text-2xl">{itemIcon(e.item)}</span>
+                <span className="min-w-0 flex-1 text-sm">
+                  <b className="block break-words">{capTr(e.item)}</b>
+                  <span className="text-slate-300">{niceName(c.n)} getirdi</span>
+                </span>
+                <button onClick={() => act(approveClaim(e.id, by, uid, profile?.name, true))} className="btn-gold shrink-0 px-4 py-2.5 text-sm">
+                  👍 Onayla
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       {/* İstek ekleme */}

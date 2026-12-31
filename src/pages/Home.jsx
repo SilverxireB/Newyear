@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext.jsx'
 import { ensureFamiliesSeeded, subscribeFamilies } from '../lib/families.js'
 import { computeSettlement, formatTL, subscribeExpenses } from '../lib/expenses.js'
 import { subscribeLedger, sumLedger } from '../lib/tombala.js'
-import { claimsOf, isOpen, needsMyOk, subscribeErrands } from '../lib/errands.js'
+import { claimsForMe, claimsOf, isOpen, subscribeErrands } from '../lib/errands.js'
 import { useLiveGames } from '../lib/live.js'
 import { subscribeQueue } from '../lib/music.js'
 
@@ -54,12 +54,14 @@ export default function Home() {
 
   const debt = Math.round(myBalance)
   const waiting = errands.filter((e) => isOpen(e) && !Object.keys(claimsOf(e)).length && Date.now() - (e.addedAt || 0) < 12 * 3600000)
-  const arrived = errands.filter((e) => needsMyOk(e, user.uid))
+  const arrived = claimsForMe(errands, user.uid)
   const song = queue[0]
 
   const now = [
     ...Object.entries(live).map(([to, text]) => ({ to, icon: GAME_ICONS[to], text })),
-    ...arrived.slice(0, 3).map((e) => ({ id: e.id, to: '/getir', icon: '🔔', text: `${e.item.charAt(0).toLocaleUpperCase('tr')}${e.item.slice(1)} geldi mi? Onayla` })),
+    ...(arrived.length
+      ? [{ id: 'onay', to: '/getir', icon: '👍', text: arrived.length === 1 ? `${firstName(arrived[0].c.n)} getirdi: ${arrived[0].e.item}. Onayla` : `${arrived.length} getiren onayını bekliyor` }]
+      : []),
     ...(waiting.length
       ? [{ to: '/getir', icon: '🙋', text: waiting.length === 1 ? `${firstName(waiting[0].byName)} istiyor: ${waiting[0].item}` : `Mutfaktan ${waiting.length} şey bekleniyor` }]
       : []),
