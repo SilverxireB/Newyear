@@ -7,6 +7,7 @@ import {
   analyzeCard,
   CARD_COLORS,
   claimWin,
+  nextCinko,
   drawNext,
   finalizeGame,
   makeCard,
@@ -213,7 +214,7 @@ function HostPanel({ game, user, profile, cards, families }) {
             placeholder="200"
           />
           <p className="mt-1 text-xs text-slate-500">
-            Havuz = seçilen kart sayısı × bahis. Ödül: 1. çinko %20, 2. çinko %20, tombala %60.
+            Havuz = seçilen kart sayısı × bahis. Ödül: 1. çinko (ilk bir sıra) %20, 2. çinko (ilk iki sıra) %20, tombala %60.
           </p>
         </div>
 
@@ -409,13 +410,20 @@ function CardPicker({ user, profile }) {
 
 function MyCard({ card, drawnSet, game, profile, uid }) {
   const analysis = useMemo(() => analyzeCard(card.cells, drawnSet), [card.cells, drawnSet])
-  const alreadyCinko = (game.winners?.cinko || []).some((w) => w.uid === uid)
-  const alreadyTombala = (game.winners?.tombala || []).some((w) => w.uid === uid)
+  const level = nextCinko(game)
+  const rowsDone = analysis.rows.filter(Boolean).length
+  const canCinko = level > 0 && rowsDone >= level
+  const tombalaTaken = (game.winners?.tombala || []).length > 0
+  const canTombala = analysis.tombala && !tombalaTaken
 
-  const claim = (type) =>
-    claimWin(type, { uid, name: profile.name, familyId: profile.familyId }).catch(() =>
-      alert('Bildirilemedi, tekrar dokun!'),
-    )
+  const claim = async (type, lvl) => {
+    try {
+      const other = await claimWin(type, lvl, { uid, name: profile.name, familyId: profile.familyId, cells: card.cells })
+      if (other) alert(`${other} senden önce yaptı!`)
+    } catch {
+      alert('Bildirilemedi, tekrar dokun!')
+    }
+  }
 
   return (
     <div className="card p-4">
@@ -430,26 +438,27 @@ function MyCard({ card, drawnSet, game, profile, uid }) {
 
       <div className="flex gap-2 mt-4">
         <button
-          onClick={() => claim('cinko')}
-          disabled={!analysis.cinko || alreadyCinko}
+          onClick={() => claim('cinko', level)}
+          disabled={!canCinko}
           className={`flex-1 py-2.5 rounded-xl font-semibold transition ${
-            analysis.cinko && !alreadyCinko
-              ? 'bg-emerald-500 text-night-950 animate-pop'
-              : 'bg-white/5 text-slate-500'
+            canCinko ? 'bg-emerald-500 text-night-950 animate-pop' : 'bg-white/5 text-slate-500'
           }`}
         >
-          {alreadyCinko ? '✓ Çinko' : '🎉 Çinko!'}
+          {level ? `🎉 ${level}. Çinko!` : 'Çinkolar bitti'}
         </button>
         <button
-          onClick={() => claim('tombala')}
-          disabled={!analysis.tombala || alreadyTombala}
+          onClick={() => claim('tombala', 1)}
+          disabled={!canTombala}
           className={`flex-1 py-2.5 rounded-xl font-semibold transition ${
-            analysis.tombala && !alreadyTombala ? 'btn-gold' : 'bg-white/5 text-slate-500'
+            canTombala ? 'btn-gold' : 'bg-white/5 text-slate-500'
           }`}
         >
-          {alreadyTombala ? '✓ Tombala' : '🏆 Tombala!'}
+          {tombalaTaken ? 'Tombala yapıldı' : '🏆 Tombala!'}
         </button>
       </div>
+      <p className="mt-2 text-center text-xs text-slate-300">
+        {level === 1 ? '1. çinko: bir sırayı ilk dolduran alır.' : level === 2 ? '2. çinko: iki sırayı ilk dolduran alır.' : 'Sırada tombala var: kartın tamamını ilk dolduran alır.'}
+      </p>
     </div>
   )
 }
@@ -524,8 +533,9 @@ function hexA(hex, a) {
 /* ---------- Ortak parçalar ---------- */
 
 function Winners({ game }) {
-  const cinko = game?.winners?.cinko || []
-  const tombala = game?.winners?.tombala || []
+  // Ödül sayısı kadar göster (eski sürümde fazladan yazılmış olabilir).
+  const cinko = (game?.winners?.cinko || []).slice(0, 2)
+  const tombala = (game?.winners?.tombala || []).slice(0, 1)
   if (cinko.length === 0 && tombala.length === 0) return null
   return (
     <div className="space-y-2">
@@ -536,7 +546,7 @@ function Winners({ game }) {
       ))}
       {cinko.map((w, i) => (
         <Banner key={`c${i}`} tone="cinko">
-          🎉 <b>{w.name}</b> çinko yaptı!
+          🎉 <b>{w.name}</b> {i + 1}. çinkoyu yaptı!
         </Banner>
       ))}
     </div>

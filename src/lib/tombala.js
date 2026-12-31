@@ -1,11 +1,11 @@
 import {
-  arrayUnion,
   collection,
   deleteDoc,
   doc,
   getDoc,
   getDocs,
   onSnapshot,
+  runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -218,11 +218,27 @@ export async function ensureCard({ uid, name, familyId }) {
   return data
 }
 
-export async function claimWin(type, { uid, name, familyId }) {
-  // Kazanan yazılır ama oyun otomatik bitmez — host "Bitir & masrafa ekle" ile kapatır
-  // (böylece finalizeGame çalışır, para masrafa işlenir, takılma olmaz).
-  await updateDoc(GAME(), {
-    [`winners.${type}`]: arrayUnion({ uid, name, familyId: familyId || null }),
+// Sırada hangi çinko var: 1 (bir satır dolduran ilk kişi), 2 (iki satır dolduran ilk kişi), 0 = ikisi de alındı.
+export const nextCinko = (game) => {
+  const n = game?.winners?.cinko?.length || 0
+  return n < 2 ? n + 1 : 0
+}
+
+// Yalnız ilk yapan kazanır; aynı anda basılırsa da tek kişi yazılsın diye transaction.
+// Döner: null = kazandı, isim = o ödülü alan, '' = kart henüz tutmuyor.
+// Oyun otomatik bitmez — host "Bitir & masrafa ekle" ile kapatır (para masrafa öyle işlenir).
+export function claimWin(type, level, { uid, name, familyId, cells }) {
+  return runTransaction(db, async (tx) => {
+    const snap = await tx.get(GAME())
+    const game = snap.exists() ? snap.data() : null
+    if (game?.status !== 'playing') return ''
+    const list = game.winners?.[type] || []
+    if (list.length >= level) return list[level - 1].name || 'Biri'
+    const card = analyzeCard(cells, new Set(game.drawn || []))
+    const ok = type === 'tombala' ? card.tombala : card.rows.filter(Boolean).length >= level
+    if (!ok || list.length !== level - 1) return ''
+    tx.update(GAME(), { [`winners.${type}`]: [...list, { uid, name, familyId: familyId || null }] })
+    return null
   })
 }
 
