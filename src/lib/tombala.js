@@ -44,6 +44,14 @@ export async function startGame({ mode, hostUid, hostName, bet = 0 }) {
 // Ödül ağırlıkları: 1. çinko ve 2. çinko az, tombala çok (havuzun tamamı dağılır).
 export const PRIZE_WEIGHTS = { cinko1: 1, cinko2: 1, tombala: 3 }
 
+// Oyun sürerken gösterilen ödüller (üç ödül de alınırsa kesin sonuç budur).
+export function prizeAmounts(cards, bet) {
+  const pot = cards.filter((c) => c.familyId != null).length * (Number(bet) || 0)
+  const c1 = round2((pot * PRIZE_WEIGHTS.cinko1) / 5)
+  const c2 = round2((pot * PRIZE_WEIGHTS.cinko2) / 5)
+  return { '1. çinko': c1, '2. çinko': c2, tombala: round2(pot - c1 - c2) }
+}
+
 // Kart sayısı, kazananlar ve bahisten aile başı kâr/zarar hesabı çıkarır.
 export function computePrizes({ cards: allCards, winners, bet, families }) {
   // Ailesi olmayanın kartı/kazancı kimsenin hesabına yazılamaz; hesap denk kalsın diye dışarıda.

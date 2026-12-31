@@ -8,6 +8,7 @@ import {
   CARD_COLORS,
   claimWin,
   nextCinko,
+  prizeAmounts,
   drawNext,
   finalizeGame,
   makeCard,
@@ -16,6 +17,7 @@ import {
   startGame,
   subscribeCards,
   subscribeGame,
+  subscribeLedger,
 } from '../lib/tombala.js'
 
 export default function Tombala() {
@@ -24,12 +26,15 @@ export default function Tombala() {
   const [game, setGame] = useState(undefined)
   const [cards, setCards] = useState([])
   const [families, setFamilies] = useState([])
+  const [rounds, setRounds] = useState([])
 
   useEffect(() => {
     const u1 = subscribeGame(setGame)
     const u2 = subscribeCards(setCards)
     const u3 = subscribeFamilies(setFamilies)
+    const u4 = subscribeLedger(setRounds)
     return () => {
+      u4()
       u1()
       u2()
       u3()
@@ -47,13 +52,13 @@ export default function Tombala() {
 
   return (
     <div className="space-y-5">
-      <Winners game={game} />
+      <Winners game={game} cards={cards} />
 
       {admin && (
         <HostPanel game={game} user={user} profile={profile} cards={cards} families={families} />
       )}
 
-      {!playing && !admin && (
+      {!playing && !admin && game?.status !== 'finished' && (
         <div className="card p-8 text-center">
           <div className="text-6xl mb-3">🎱</div>
           <h1 className="font-display text-xl font-bold gold-text">Tombala henüz başlamadı</h1>
@@ -77,7 +82,50 @@ export default function Tombala() {
       )}
 
       {game?.status === 'finished' && <ResultView game={game} families={families} />}
+      <Rounds rounds={rounds} />
     </div>
+  )
+}
+
+// Biten turlar: kim hangi ödülden kaç lira aldı, gece toplamı ne.
+function Rounds({ rounds }) {
+  const list = rounds.filter((g) => g.awarded?.length).map((g, i) => ({ ...g, no: i + 1 }))
+  if (!list.length) return null
+  const totals = {}
+  for (const g of list) for (const a of g.awarded) totals[a.name] = (totals[a.name] || 0) + (Number(a.amount) || 0)
+  return (
+    <section className="card p-4">
+      <h2 className="font-display font-bold">💰 Kim ne kadar ödül aldı?</h2>
+      <ul className="mt-2 space-y-1.5">
+        {Object.entries(totals)
+          .sort((a, b) => b[1] - a[1])
+          .map(([name, t]) => (
+            <li key={name} className="flex gap-2 text-sm">
+              <b className="min-w-0 flex-1 truncate">{name}</b>
+              <b className="tabular-nums text-gold-300">{formatTL(t)}</b>
+            </li>
+          ))}
+      </ul>
+      <p className="mt-1 text-xs text-slate-400">Kazanılan ödüllerin toplamı; ödenen kart parası düşülmedi.</p>
+      <div className="mt-3 space-y-3 border-t border-white/10 pt-3">
+        {[...list].reverse().slice(0, 10).map((g) => (
+          <div key={g.gameId}>
+            <h3 className="text-sm font-semibold text-slate-200">
+              {g.no}. tur <span className="font-normal text-slate-400">· havuz {formatTL(g.pot)}</span>
+            </h3>
+            <ul className="mt-1 space-y-1">
+              {g.awarded.map((a, i) => (
+                <li key={i} className="flex gap-2 text-sm text-slate-300">
+                  <span className="w-20 shrink-0">{a.type === 'tombala' ? 'Tombala' : a.type}</span>
+                  <span className="min-w-0 flex-1 truncate">{a.name}</span>
+                  <span className="tabular-nums text-emerald-400">{formatTL(a.amount)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </section>
   )
 }
 
@@ -532,21 +580,27 @@ function hexA(hex, a) {
 
 /* ---------- Ortak parçalar ---------- */
 
-function Winners({ game }) {
+function Winners({ game, cards }) {
   // Ödül sayısı kadar göster (eski sürümde fazladan yazılmış olabilir).
   const cinko = (game?.winners?.cinko || []).slice(0, 2)
   const tombala = (game?.winners?.tombala || []).slice(0, 1)
   if (cinko.length === 0 && tombala.length === 0) return null
+  // Bitince kesin tutar (2. çinkoyu alan yoksa payı diğerlerine dağılır), sürerken beklenen tutar.
+  const live = prizeAmounts(cards, game.bet)
+  const prize = (type) => {
+    const amount = game.result ? game.result.awarded?.find((a) => a.type === type)?.amount : live[type]
+    return amount > 0 ? <b className="whitespace-nowrap text-gold-300"> {formatTL(amount)}</b> : null
+  }
   return (
     <div className="space-y-2">
       {tombala.map((w, i) => (
         <Banner key={`t${i}`} tone="tombala">
-          🏆 <b>{w.name}</b> TOMBALA yaptı!
+          🏆 <b>{w.name}</b> TOMBALA yaptı!{prize('tombala')}
         </Banner>
       ))}
       {cinko.map((w, i) => (
         <Banner key={`c${i}`} tone="cinko">
-          🎉 <b>{w.name}</b> {i + 1}. çinkoyu yaptı!
+          🎉 <b>{w.name}</b> {i + 1}. çinkoyu yaptı!{prize(`${i + 1}. çinko`)}
         </Banner>
       ))}
     </div>
@@ -567,14 +621,34 @@ function Banner({ tone, children }) {
 
 function GameInfo({ game, cards }) {
   if (game.mode !== 'cards') return null
-  const pot = cards.length * (game.bet || 0)
+  const amounts = prizeAmounts(cards, game.bet)
+  const pot = Object.values(amounts).reduce((a, b) => a + b, 0)
+  const { cinko = [], tombala = [] } = game.winners || {}
+  const prizes = [
+    ['1. çinko', cinko[0]],
+    ['2. çinko', cinko[1]],
+    ['tombala', tombala[0]],
+  ]
   return (
-    <div className="card p-3 flex items-center justify-between text-sm">
-      <span className="flex items-center gap-2">
-        <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
-        Oyun açık · {cards.length} kart · bahis {formatTL(game.bet || 0)}
-      </span>
-      {game.bet ? <span className="font-semibold gold-text">Havuz {formatTL(pot)}</span> : null}
+    <div className="card p-3 text-sm">
+      <div className="flex items-center justify-between gap-2">
+        <span className="flex items-center gap-2">
+          <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
+          {cards.length} kart · bahis {formatTL(game.bet || 0)}
+        </span>
+        {game.bet ? <span className="font-semibold gold-text">Havuz {formatTL(pot)}</span> : null}
+      </div>
+      {game.bet > 0 && (
+        <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+          {prizes.map(([type, w]) => (
+            <div key={type} className={`min-w-0 rounded-xl border px-1 py-2 ${w ? 'border-gold-400/50 bg-gold-500/15' : 'border-white/10 bg-white/5'}`}>
+              <div className="text-xs text-slate-300">{type === 'tombala' ? 'Tombala' : type}</div>
+              <div className="font-bold tabular-nums text-gold-200">{formatTL(amounts[type])}</div>
+              <div className="truncate text-xs text-slate-300">{w ? `🏅 ${w.name}` : 'bekliyor'}</div>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
