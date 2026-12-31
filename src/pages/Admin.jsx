@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext.jsx'
 import { ensureFamiliesSeeded, renameFamily, subscribeFamilies } from '../lib/families.js'
 import { deleteUser, setUserFamily, setUserRole, subscribeUsers } from '../lib/users.js'
@@ -120,6 +121,11 @@ export default function Admin() {
       </section>
 
       <MusicLibraryAdmin />
+
+      <Link to="/ev" className="card p-4 flex items-center justify-between">
+        <span className="text-sm font-semibold">🏠 Ev Seçimi (gelecek yıl için)</span>
+        <span className="text-slate-400">›</span>
+      </Link>
 
       <section className="card p-4">
         <h2 className="font-display font-bold mb-1">Puanları sıfırla</h2>

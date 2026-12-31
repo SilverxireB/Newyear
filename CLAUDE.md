@@ -31,6 +31,8 @@
 - **Puan sıfırlama:** Yönetim → "Puanları sıfırla" (`src/lib/reset.js`): müzik, getir, ödüller, Kim Yapar. Masraf sıfırlama ("Yeni yıla hazırla") da Yönetim'de, SIFIRLA yazarak onaylı; masraflar CANLI kullanılıyor, silme.
 - **Splash:** sinematik açılış (halka+logo+kıvılcım+harf harf başlık). Zorunlu min bekleme (eski `minWait`) KALDIRILDI — splash sadece `loading` sürerken görünür (App.jsx). Geri ekleme.
 
+- **Ana sayfa:** yapılacak iş diliyle yazılır ("Şarkı çaldır", "Bir şey iste"); "Şu an" kutusu canlı oyun/istek/şarkıyı gösterir (`src/lib/live.js`). Ev Seçimi bağlantısı yalnız Yönetim'de. Kullanıcı: "herkes anlasın, kimse kullanmıyor" — jargon (challenge, kuyruk, Firestore) yazma.
+
 ## Bilinen tuzaklar
 - `.card`, üst ve alt çubuğa `backdrop-blur` koyma: uzun listede Honor/Chrome kaydırırken satırları çizemiyor
 - Açık kalan sekme eski sürümde kalır: `UpdateNotice.jsx` haber verir (otomatik yenileme yok, müzik kesilir)

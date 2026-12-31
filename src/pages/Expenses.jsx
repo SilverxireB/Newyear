@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext.jsx'
 import { subscribeFamilies } from '../lib/families.js'
 import {
@@ -25,7 +26,7 @@ export default function Expenses() {
   const [families, setFamilies] = useState([])
   const [expenses, setExpenses] = useState([])
   const [ledger, setLedger] = useState([])
-  const [tab, setTab] = useState('liste') // 'liste' | 'hesap'
+  const [tab, setTab] = useState(useLocation().state?.tab || 'liste') // 'liste' | 'hesap'
 
   useEffect(() => {
     const u1 = subscribeFamilies(setFamilies)
@@ -85,7 +86,7 @@ function AddExpenseForm({ user, profile }) {
   const [amount, setAmount] = useState('')
   const [category, setCategory] = useState('yemek')
   const [busy, setBusy] = useState(false)
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(!!useLocation().state?.add) // ana sayfadan "Harcama yaz"
   const [error, setError] = useState('')
   const parsed = parseAmount(amount)
 

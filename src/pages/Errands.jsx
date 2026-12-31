@@ -98,7 +98,7 @@ export default function Errands() {
       setInput('')
     } catch (e) {
       if (e?.code === 'permission-denied') {
-        alert('İzin hatası: Firestore kuralları henüz yayınlanmamış (errands). Console → Rules → Publish.')
+        alert('Eklenemedi. Yöneticiye haber ver (izin: errands).')
       } else {
         alert(`Eklenemedi: ${e?.code || e?.message || 'hata'}`)
       }
@@ -108,13 +108,13 @@ export default function Errands() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="font-display text-2xl font-bold">🙋 Mutfaktan Getir</h1>
-        <p className="text-slate-400 text-sm">Bir şey iste; kalkan getirsin, iyilik puanı kapsın.</p>
+        <h1 className="font-display text-2xl font-bold">🙋 Bir şey iste</h1>
+        <p className="text-slate-400 text-sm">İstediğine dokun, herkes görsün. Mutfağa kalkan getirir.</p>
       </div>
 
       {err && (
         <div className="card p-3 text-xs text-rose-300 bg-rose-500/10 border-rose-500/30">
-          Okunamadı: {err}. Kurallarda “errands” izni olduğundan emin ol.
+          İstekler açılmadı, sayfayı yenile. Düzelmezse yöneticiye söyle ({err}).
         </div>
       )}
 

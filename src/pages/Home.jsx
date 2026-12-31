@@ -4,23 +4,44 @@ import { useAuth } from '../context/AuthContext.jsx'
 import { ensureFamiliesSeeded, subscribeFamilies } from '../lib/families.js'
 import { computeSettlement, formatTL, subscribeExpenses } from '../lib/expenses.js'
 import { subscribeLedger, sumLedger } from '../lib/tombala.js'
+import { subscribeErrands } from '../lib/errands.js'
+import { useLiveGames } from '../lib/live.js'
+import { subscribeQueue } from '../lib/music.js'
+
+const GAME_ICONS = { '/tombala': '🎱', '/tabu': '🃏', '/vampir': '🧛', '/kimyapar': '👀' }
+
+// Bölüm adı değil, yapılacak iş yazar: ilk kez açan da ne olacağını anlasın.
+const ACTIONS = [
+  { to: '/muzik', icon: '🎵', title: 'Şarkı çaldır', sub: 'Şarkını seç, sırası gelince hoparlörde çalsın' },
+  { to: '/getir', icon: '🙋', title: 'Bir şey iste', sub: 'Su, buz, çay… Mutfağa kalkan getirsin' },
+  { to: '/oyunlar', icon: '🎮', title: 'Oyun oyna', sub: 'Tombala, Tabu, Vampir Köylü, fal' },
+  { to: '/album', icon: '📸', title: 'Fotoğraf yükle', sub: 'Çektiklerin herkesin albümüne düşsün' },
+  { to: '/masraf', state: { add: true }, icon: '💸', title: 'Harcama yaz', sub: 'Ortak bir şey aldıysan tutarını gir' },
+  { to: '/liste', icon: '🛒', title: 'Listeye bak', sub: 'Ne alınacak, kim ne getirecek' },
+]
 
 export default function Home() {
   const { profile, admin } = useAuth()
   const [families, setFamilies] = useState([])
   const [expenses, setExpenses] = useState([])
   const [ledger, setLedger] = useState([])
-  const countdown = useCountdown()
+  const [errands, setErrands] = useState([])
+  const live = useLiveGames()
+  const [queue, setQueue] = useState([]) // yalnız sıra; music/state sık yazılır, burada dinleme (kota)
 
   useEffect(() => {
     if (admin) ensureFamiliesSeeded().catch(() => {})
     const u1 = subscribeFamilies(setFamilies)
     const u2 = subscribeExpenses(setExpenses)
     const u3 = subscribeLedger(setLedger)
+    const u4 = subscribeErrands(setErrands, () => {})
+    const u5 = subscribeQueue(setQueue)
     return () => {
       u1()
       u2()
       u3()
+      u4()
+      u5()
     }
   }, [admin])
 
@@ -31,117 +52,103 @@ export default function Home() {
   const myFamily = families.find((f) => f.id === profile?.familyId)
   const myBalance = settlement.perFamily[profile?.familyId]?.balance ?? 0
 
+  const debt = Math.round(myBalance)
+  const waiting = errands.filter((e) => e.status !== 'done' && Date.now() - (e.addedAt || 0) < 12 * 3600000)
+  const song = queue[0]
+
+  const now = [
+    ...Object.entries(live).map(([to, text]) => ({ to, icon: GAME_ICONS[to], text })),
+    ...(waiting.length
+      ? [{ to: '/getir', icon: '🙋', text: waiting.length === 1 ? `${firstName(waiting[0].byName)} istiyor: ${waiting[0].item}` : `Mutfaktan ${waiting.length} şey bekleniyor` }]
+      : []),
+    ...(song ? [{ to: '/muzik', icon: '🎵', text: `Şarkı: ${song.title}` }] : []),
+  ]
+
   return (
     <div className="space-y-5">
-      {/* Hero + geri sayım */}
-      <section className="card p-5 text-center animate-fade-up overflow-hidden relative">
-        <div className="text-4xl">🥂</div>
-        <h1 className="mt-2 font-display text-2xl font-bold">
-          Mutlu Yıllar, <span className="gold-text">{profile?.name?.split(' ')[0]}</span>!
-        </h1>
-        <p className="mt-1 text-slate-300 text-sm">Yeni yıla kalan süre</p>
-        <div className="mt-4 grid grid-cols-4 gap-2">
-          <TimeBox value={countdown.days} label="Gün" />
-          <TimeBox value={countdown.hours} label="Saat" />
-          <TimeBox value={countdown.minutes} label="Dk" />
-          <TimeBox value={countdown.seconds} label="Sn" />
+      <Hero name={firstName(profile?.name)} />
+
+      {!profile?.familyId && (
+        <div className="card p-4 text-sm text-amber-200">
+          Seni henüz bir aileye eklemedik. Yöneticiye söyle, bir dakikada eklesin. O zamana kadar masraf ve tombala kapalı.
         </div>
-      </section>
+      )}
 
-      {/* Parti kısayolları (2'li grid — sayfa uzamasın) */}
-      <section className="grid grid-cols-2 gap-3">
-        <ShortcutCard to="/ev" icon="🏠" title="Ev Seçimi" sub="Aday evleri oyla" />
-        <ShortcutCard to="/getir" icon="🙋" title="Mutfaktan Getir" sub="İste & getir" />
-        <ShortcutCard to="/oduller" icon="🏆" title="Ödüller" sub="Gecenin ödülleri" />
-        <ShortcutCard to="/gorevler" icon="📸" title="Foto Görev" sub="Challenge & oyla" />
-      </section>
-
-      {/* Aile durumu */}
-      <section className="grid grid-cols-2 gap-3">
-        <div className="card p-4">
-          <div className="text-xs text-slate-400">Ailen</div>
-          <div className="mt-1 flex items-center gap-2 font-semibold">
-            {myFamily ? (
-              <>
-                <span className="w-3.5 h-3.5 rounded-full" style={{ background: myFamily.color }} />
-                <span className="truncate">{myFamily.name}</span>
-              </>
-            ) : (
-              <span className="text-slate-400 text-sm">Yönetici ekleyecek</span>
-            )}
-          </div>
-        </div>
-        <div className="card p-4">
-          <div className="text-xs text-slate-400">Aile durumun</div>
-          <div
-            className={`mt-1 font-semibold ${
-              myBalance > 0 ? 'text-emerald-400' : myBalance < 0 ? 'text-rose-400' : 'text-slate-200'
-            }`}
-          >
-            {myBalance > 0
-              ? `+${formatTL(myBalance)} alacak`
-              : myBalance < 0
-                ? `${formatTL(myBalance)} borç`
-                : 'Denk 👌'}
-          </div>
-        </div>
-      </section>
-
-      {/* Kısayollar */}
-      <section className="grid grid-cols-2 gap-3">
-        <ShortcutCard to="/masraf" icon="💸" title="Masraflar" sub={formatTL(settlement.total)} />
-        <ShortcutCard to="/oyunlar" icon="🎮" title="Oyunlar" sub="Tombala · Tabu · Vampir" />
-      </section>
-
-      {/* Aileler özeti */}
-      {families.length > 0 && (
-        <section className="card p-4 animate-fade-up">
-          <h2 className="font-display font-bold text-slate-100 mb-3">Aileler</h2>
-          <ul className="space-y-2.5">
-            {families.map((f) => {
-              const bal = settlement.perFamily[f.id]?.balance ?? 0
-              return (
-                <li key={f.id} className="flex items-center gap-3">
-                  <span className="w-3 h-3 rounded-full" style={{ background: f.color }} />
-                  <span className="flex-1 text-sm">{f.name}</span>
-                  <span
-                    className={`text-sm font-medium ${
-                      bal > 0 ? 'text-emerald-400' : bal < 0 ? 'text-rose-400' : 'text-slate-400'
-                    }`}
-                  >
-                    {bal === 0 ? 'denk' : formatTL(bal)}
-                  </span>
-                </li>
-              )
-            })}
+      {now.length > 0 && (
+        <section className="card border-gold-400/40 p-4">
+          <h2 className="font-display font-bold text-gold-200">Şu an</h2>
+          <ul className="mt-1 divide-y divide-white/10">
+            {now.map((n) => (
+              <li key={n.to}>
+                <Link to={n.to} className="flex items-center gap-3 py-3">
+                  <span className="text-xl">{n.icon}</span>
+                  <span className="flex-1 min-w-0 truncate font-semibold">{n.text}</span>
+                  <span className="text-gold-300 text-sm font-bold">Aç ›</span>
+                </Link>
+              </li>
+            ))}
           </ul>
         </section>
       )}
 
+      <section>
+        <h2 className="mb-2 px-1 font-display text-lg font-bold">Ne yapmak istiyorsun?</h2>
+        <div className="space-y-2.5">
+          {ACTIONS.map((a) => (
+            <Link key={a.to} to={a.to} state={a.state} className="card px-4 py-3.5 flex items-center gap-4 active:scale-[0.99] transition">
+              <span className="text-3xl">{a.icon}</span>
+              <span className="flex-1 min-w-0">
+                <span className="block font-semibold text-slate-100">{a.title}</span>
+                <span className="block text-xs text-slate-300">{a.sub}</span>
+              </span>
+              <span className="text-slate-500 text-xl">›</span>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {myFamily && (
+        <Link to="/masraf" state={{ tab: 'hesap' }} className="card p-4 flex items-center gap-3">
+          <span className="w-3.5 h-3.5 shrink-0 rounded-full" style={{ background: myFamily.color }} />
+          <span className="flex-1 min-w-0">
+            <span className="block text-xs text-slate-300">{myFamily.name} ailesinin hesabı</span>
+            <span className={`block font-semibold ${debt > 0 ? 'text-emerald-400' : debt < 0 ? 'text-rose-400' : 'text-slate-100'}`}>
+              {debt > 0 ? `${formatTL(myBalance)} alacağınız var` : debt < 0 ? `${formatTL(-myBalance)} borcunuz var` : 'Borcunuz yok 👌'}
+            </span>
+          </span>
+          <span className="text-xs text-slate-300">Kime? ›</span>
+        </Link>
+      )}
     </div>
   )
 }
 
-function TimeBox({ value, label }) {
-  return (
-    <div className="rounded-xl bg-night-900/70 border border-white/10 py-2.5">
-      <div className="font-display text-2xl font-bold gold-text tabular-nums">
-        {String(value).padStart(2, '0')}
-      </div>
-      <div className="text-[10px] uppercase tracking-wide text-slate-400">{label}</div>
-    </div>
-  )
+const firstName = (s) => {
+  const w = (s || '').trim().split(' ')[0]
+  return w ? w.charAt(0).toLocaleUpperCase('tr') + w.slice(1).toLocaleLowerCase('tr') : ''
 }
 
-function ShortcutCard({ to, icon, title, sub }) {
+// Saniyede bir yalnız bu kutu yenilenir. Yılbaşından sonra "364 gün" saymaz.
+function Hero({ name }) {
+  const c = useCountdown()
+  const two = (n) => String(n).padStart(2, '0')
+  const partyOver = c.days > 330
   return (
-    <Link to={to} className="card p-4 flex items-center gap-3 active:scale-[0.99] transition">
-      <span className="text-2xl">{icon}</span>
-      <span>
-        <span className="block font-semibold text-slate-100">{title}</span>
-        <span className="block text-xs text-slate-400">{sub}</span>
-      </span>
-    </Link>
+    <section className="card px-5 py-4 text-center">
+      <h1 className="font-display text-xl font-bold">
+        {partyOver ? '🎉 Mutlu yıllar' : '🥂 Hoş geldin'}{name && <>, <span className="gold-text">{name}</span></>}!
+      </h1>
+      {partyOver ? (
+        <p className="mt-1 text-sm text-slate-300">{new Date().getFullYear()} hepimize güzel gelsin.</p>
+      ) : (
+        <p className="mt-1 text-sm text-slate-300">
+          Yeni yıla{' '}
+          <b className="font-display text-lg text-gold-300 tabular-nums">
+            {c.days > 0 && `${c.days} gün `}{two(c.hours)}:{two(c.minutes)}:{two(c.seconds)}
+          </b>
+        </p>
+      )}
+    </section>
   )
 }
 
@@ -152,13 +159,12 @@ function nextNewYear() {
 }
 
 function useCountdown() {
-  const [target] = useState(nextNewYear)
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(t)
   }, [])
-  const diff = Math.max(0, target.getTime() - now)
+  const diff = Math.max(0, nextNewYear().getTime() - now)
   const s = Math.floor(diff / 1000)
   return {
     days: Math.floor(s / 86400),

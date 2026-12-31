@@ -49,7 +49,7 @@ export default function PhotoMissions() {
       await addMission({ title, uid, name: profile?.name })
       setTitle('')
     } catch (e) {
-      alert(e?.code === 'permission-denied' ? 'İzin hatası: kuralları yayınla (missions).' : 'Eklenemedi.')
+      alert(e?.code === 'permission-denied' ? 'Eklenemedi. Yöneticiye haber ver (izin: missions).' : 'Eklenemedi.')
     }
   }
 
@@ -110,7 +110,7 @@ function MissionCard({ mission, subs, uid, admin, name }) {
       await addSub({ missionId: mission.id, photoUrl: res.secure_url, publicId: res.public_id, uid, name })
     } catch (err) {
       if (err?.code === 'permission-denied') {
-        alert('İzin hatası: Firestore kurallarını yayınla (missionSubs). Console → Rules → Publish.')
+        alert('Yüklenemedi. Yöneticiye haber ver (izin: missionSubs).')
       } else {
         alert(`Yüklenemedi: ${err?.message || err?.code || 'bağlantı hatası, tekrar dene'}`)
       }

@@ -148,7 +148,7 @@ export default function Music() {
       setInput('')
     } catch (err) {
       if (err?.code === 'permission-denied') {
-        alert('İzin hatası: Firestore kuralları henüz yayınlanmamış. Firebase Console → Rules → yapıştır → Publish yap.')
+        alert('Eklenemedi. Yöneticiye haber ver (izin: queue).')
       } else {
         alert(`Eklenemedi: ${err?.code || err?.message || 'bilinmeyen hata'}`)
       }
@@ -179,13 +179,13 @@ export default function Music() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="font-display text-2xl font-bold">🎵 Müzik Kuyruğu</h1>
-        <p className="text-slate-400 text-sm">Herkes şarkı ekler, sırayla çalar.</p>
+        <h1 className="font-display text-2xl font-bold">🎵 Müzik</h1>
+        <p className="text-slate-400 text-sm">Şarkını ekle, sırası gelince hoparlörde çalsın.</p>
       </div>
 
       {qError && (
         <div className="card p-3 text-xs text-rose-300 bg-rose-500/10 border-rose-500/30">
-          Kuyruk okunamadı: {qError}. Firestore kurallarında “queue” için okuma izni olduğundan emin ol.
+          Şarkılar açılmadı, sayfayı yenile. Düzelmezse yöneticiye söyle ({qError}).
         </div>
       )}
 
@@ -209,9 +209,14 @@ export default function Music() {
             {adding ? '…' : isLink ? 'Ekle' : 'Ara'}
           </button>
         </div>
-        <p className="text-[11px] text-slate-500">
-          Örn: “Tarkan Kuzu Kuzu”. Playlist linki yapıştırırsan sadece açık olan şarkı eklenir.
-        </p>
+        {!input && !results && (
+          <button
+            onClick={() => document.getElementById('hazir-liste')?.scrollIntoView({ behavior: 'smooth' })}
+            className="btn-ghost w-full py-2.5 text-sm"
+          >
+            📚 Hazır listeden seç
+          </button>
+        )}
         {searchError && <p className="text-sm text-rose-400" role="alert">{searchError}</p>}
         {!results && matches.length > 0 && (
           <div className="pt-1">
@@ -277,7 +282,7 @@ export default function Music() {
 
         {!now && (
           <div className="text-slate-400 text-sm py-6 text-center">
-            Kuyruk boş. Yukarıdan bir şarkı ekle 🎧
+            Şu an şarkı yok. İlkini sen ekle 🎧
           </div>
         )}
 
@@ -356,7 +361,7 @@ export default function Music() {
 
         {now && !isPlayer && (
           <p className="text-[11px] text-amber-300/80 text-center">
-            Ses çıkması için hoparlöre bağlı bir cihazda “Bu cihazda çal” aç.
+            Ses hoparlöre bağlı telefondan çıkar. “Bu cihazda çal”a yalnız o telefonda basın.
           </p>
         )}
 

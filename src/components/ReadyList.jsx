@@ -35,9 +35,9 @@ export default function ReadyList({ sections, queued, busyKey, onPick }) {
   const total = sections.reduce((n, s) => n + s.songs.length, 0)
 
   return (
-    <section className="card p-4">
+    <section id="hazir-liste" className="card p-4 scroll-mt-20">
       <h2 className="font-display font-bold">📚 Hazır liste</h2>
-      <p className="text-xs text-slate-400 mt-0.5">{total} şarkı. Türe dokun, seç, kuyruğa girsin.</p>
+      <p className="text-xs text-slate-400 mt-0.5">{total} şarkı. Türe dokun, şarkıyı seç, sıraya girsin.</p>
       <div className="mt-3 flex flex-wrap gap-2">
         {sections.map((s) => (
           <button
