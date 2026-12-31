@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useWakeLock } from '../lib/wakeLock.js'
 import {
+  RESULT_SECONDS,
+  VOTE_SECONDS,
   addExtra,
   backToLobby,
   candidatesOf,
@@ -11,6 +13,7 @@ import {
   isRevealed,
   joinGame,
   leaveGame,
+  nightSummary,
   openResult,
   removeExtra,
   setMode,
@@ -69,9 +72,47 @@ export default function KimYapar() {
       {error && <p className="card p-3 text-sm text-rose-300" role="alert">{error}</p>}
       {!game && !error && <p className="text-slate-400">Yükleniyor…</p>}
       {game?.status === 'lobby' && <Lobby {...shared} />}
-      {game?.status === 'play' && <Round {...shared} />}
+      {game?.status === 'play' && <Round key={game.round} {...shared} />}
       {game?.status === 'end' && <Ending {...shared} />}
     </div>
+  )
+}
+
+// Ekrana geldiği andan itibaren geri sayar (telefon saatleri farklı olabilir, ortak saat kullanma).
+function useCountdown(seconds) {
+  const [left, setLeft] = useState(seconds)
+  useEffect(() => {
+    const end = Date.now() + seconds * 1000
+    const t = setInterval(() => {
+      const s = Math.max(0, Math.ceil((end - Date.now()) / 1000))
+      setLeft(s)
+      if (!s) clearInterval(t)
+    }, 250)
+    return () => clearInterval(t)
+  }, [seconds])
+  return left
+}
+
+function Night({ log }) {
+  const rows = nightSummary(log)
+  if (!rows.length) return null
+  return (
+    <section className="card p-4">
+      <h2 className="font-display text-lg font-bold">🌙 Bu gece kim ne oldu?</h2>
+      <ul className="mt-2 divide-y divide-white/10">
+        {rows.map((r, i) => (
+          <li key={r.name} className="py-3">
+            <div className="flex items-center justify-between">
+              <span className="font-display font-bold text-gold-200">{i === 0 && '👑 '}{r.name}</span>
+              <span className="text-xs text-slate-300">{r.qs.length} kez seçildi</span>
+            </div>
+            <ul className="mt-1 space-y-1 text-sm text-slate-200">
+              {r.qs.map((q, k) => <li key={k}>• {q}</li>)}
+            </ul>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 
@@ -156,6 +197,7 @@ function Lobby({ game, uid, joined, join, run, busy }) {
       {!ready && (
         <p className="text-center text-xs text-slate-400">En az 2 kişi telefonundan katılmalı, toplam 3 kişi olmalı.</p>
       )}
+      <Night log={game.log} />
     </>
   )
 }
@@ -166,11 +208,24 @@ function Round({ game, uid, joined, join, run, busy }) {
   const mine = game.votes[uid]
   const revealed = isRevealed(game)
   const voters = Object.keys(game.players).length
+  const left = useCountdown(VOTE_SECONDS)
+  const anyVote = Object.keys(game.votes).length > 0
+  const prev = game.log.at(-1)
+
+  // Süre bitince sonuç açılır; hiç oy yoksa ilk oyu bekler. Aynı anda deneyenler transaction'da elenir.
+  useEffect(() => {
+    if (left === 0 && anyVote && !revealed) openResult(game.round).catch(() => {})
+  }, [left, anyVote, revealed, game.round])
 
   return (
     <>
       <section className="card p-6 text-center">
-        <div className="text-xs text-slate-400">{game.round}. soru</div>
+        <div className="flex justify-between text-sm text-slate-300">
+          <span>{game.round}. soru</span>
+          {!revealed && (
+            <span className={`font-display text-lg font-bold tabular-nums ${left <= 10 ? 'text-rose-400' : 'text-gold-300'}`}>{left} sn</span>
+          )}
+        </div>
         <h2 key={game.round} className="mt-2 font-display text-2xl font-bold leading-snug animate-pop">{game.question}</h2>
       </section>
 
@@ -204,6 +259,11 @@ function Round({ game, uid, joined, join, run, busy }) {
               Beklenen: {waiting.map((id) => game.players[id]).join(', ')}
             </p>
           </div>
+          {prev && (
+            <p className="px-2 text-center text-xs text-slate-300">
+              Önceki: {prev.q} <b className="text-gold-300">{prev.w.join(' ve ')}</b> ({prev.n} oy)
+            </p>
+          )}
           <div className="flex gap-2">
             <button onClick={() => run(() => skipQuestion(game.round))} disabled={busy} className="btn-ghost flex-1 py-3 text-sm">
               ⏭️ Soruyu geç
@@ -233,7 +293,20 @@ function Round({ game, uid, joined, join, run, busy }) {
   )
 }
 
-function Result({ game, uid, run, busy }) {
+function Result(props) {
+  const suspense = useCountdown(3)
+  if (suspense > 0)
+    return (
+      <section className="card p-8 text-center" role="status">
+        <p className="text-slate-300">Oylar tamam, sonuç geliyor…</p>
+        <p className="mt-2 font-display text-5xl font-bold gold-text">{suspense}</p>
+      </section>
+    )
+  return <ResultCard {...props} />
+}
+
+function ResultCard({ game, uid, run, busy }) {
+  const left = useCountdown(RESULT_SECONDS)
   const counts = countVotes(game.votes)
   const rows = candidatesOf(game)
     .map((p) => ({ ...p, n: counts[p.id] || 0 }))
@@ -246,7 +319,7 @@ function Result({ game, uid, run, busy }) {
   return (
     <>
       <section className="card p-5 space-y-4">
-        <p className="text-center font-display text-xl font-bold gold-text animate-pop">
+        <p className="text-center font-display text-3xl font-bold gold-text animate-pop">
           {winners.length ? `${winners.map((w) => w.name).join(' ve ')}!` : 'Kimse seçilmedi'}
         </p>
         <ul className="space-y-2.5">
@@ -267,8 +340,8 @@ function Result({ game, uid, run, busy }) {
         </ul>
         {me > 0 && <p className="text-center text-sm text-slate-300">{me} kişi seni seçti 😄</p>}
       </section>
-      <button onClick={() => run(() => goNext(game.round))} disabled={busy} className="btn-gold w-full py-3.5">
-        Sıradaki soru →
+      <button onClick={() => run(() => goNext(game.round))} disabled={busy || left > 0} className="btn-gold w-full py-3.5">
+        {left > 0 ? `Sıradaki soru (${left})` : 'Sıradaki soru →'}
       </button>
     </>
   )
@@ -281,8 +354,9 @@ function Ending({ game, run, busy }) {
     .sort((a, b) => b.n - a.n)
   return (
     <>
+      <Night log={game.log} />
       <section className="card p-5">
-        <h2 className="text-center font-display text-xl font-bold gold-text">Gecenin en çok seçilenleri</h2>
+        <h2 className="text-center font-display text-lg font-bold">Bu oyunda en çok oy alanlar</h2>
         {rows.length === 0 && <p className="mt-3 text-center text-sm text-slate-400">Hiç oy verilmedi.</p>}
         <ol className="mt-4 space-y-2.5">
           {rows.map((r, i) => (
