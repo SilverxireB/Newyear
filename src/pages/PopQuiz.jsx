@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext.jsx'
 import { subscribeFamilies } from '../lib/families.js'
+import { useCountdown } from '../lib/countdown.js'
 import { useWakeLock } from '../lib/wakeLock.js'
 import { POP_QUIZ } from '../data/popQuiz.js'
 import {
-  ROUNDS, SECONDS, answer, endQuiz, fastest, isOpen, joinQuiz, leaveQuiz, nextQuestion, openAnswer, scores, startQuiz,
+  RESULT_SECONDS, ROUNDS, SECONDS, answer, best, endQuiz, fastest, isOpen, joinQuiz, leaveQuiz, nextQuestion, nightTotals, openAnswer, scores, startQuiz,
   subscribePopQuiz, toLobby, waiting,
 } from '../lib/popQuiz.js'
 
@@ -66,7 +67,47 @@ export default function PopQuiz() {
   )
 }
 
-function Lobby({ game, uid, joined, join, run, busy, name }) {
+const TITLES = { '🎵': 'Müzik kutusu', '📺': 'TV kurdu', '🧸': 'İçindeki çocuk', '🎬': 'Sinema gurmesi', '💾': 'Teknoloji dedesi', '⚽': 'Spor spikeri', '🗞️': 'Canlı tarih' }
+
+// Gece boyu tüm yarışmaların toplamı ve unvanlar.
+function Night({ game, families }) {
+  const t = nightTotals(game.log)
+  if (!t.people.length) return null
+  const fam = Object.fromEntries(families.map((f) => [f.id, f]))
+  const titles = [
+    ['👑', 'Gecenin şampiyonu', best(t.people, (p) => p.points), 'puan'],
+    ['⚡', 'En hızlı parmak', best(t.people, (p) => p.fast), 'kez en hızlı'],
+    ...Object.entries(TITLES).map(([k, name]) => [k, name, best(t.people, (p) => p.topics[k] || 0, 2), 'doğru']),
+    ['🎲', 'En çok sallayan', best(t.people, (p) => p.wrong, 3), 'yanlış'],
+  ].filter((x) => x[2])
+  return (
+    <section className="card p-4">
+      <h2 className="font-display text-lg font-bold">🌙 Bu gece kim ne oldu?</h2>
+      <p className="text-xs text-slate-300">{game.log.length} yarışmanın toplamı</p>
+      <ul className="mt-2 divide-y divide-white/10">
+        {titles.map(([icon, title, b, unit]) => (
+          <li key={title} className="flex items-center gap-3 py-2.5">
+            <span className="text-2xl">{icon}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-xs text-slate-300">{title}</span>
+              <span className="block font-semibold text-gold-200">{b.names.join(' & ')}</span>
+            </span>
+            <span className="shrink-0 text-xs text-slate-300">{b.n} {unit}</span>
+          </li>
+        ))}
+      </ul>
+      {t.families.length > 1 && (
+        <p className="mt-3 border-t border-white/10 pt-3 text-sm">
+          {t.families.map((f, i) => (
+            <span key={f.id} className="mr-4 inline-block">{['🥇', '🥈', '🥉'][i] || `${i + 1}.`} {fam[f.id]?.name || 'Aile'} <b className="text-gold-300">{f.points}</b></span>
+          ))}
+        </p>
+      )}
+    </section>
+  )
+}
+
+function Lobby({ families, game, uid, joined, join, run, busy, name }) {
   const people = Object.entries(game.players)
   return (
     <>
@@ -95,6 +136,7 @@ function Lobby({ game, uid, joined, join, run, busy, name }) {
       <p className="text-center text-xs text-slate-300">
         {ROUNDS} soru, her birine {SECONDS} saniye. Doğru 10 puan, en hızlı doğruya +5. Başlatan kişi soruları ilerletir.
       </p>
+      <Night game={game} families={families} />
     </>
   )
 }
@@ -137,6 +179,7 @@ function Question({ game, uid, joined, join, boss, families, run, busy }) {
   const winner = open && fastest(game, idx)
   const last = idx + 1 === game.qs.length
   const rest = waiting(game)
+  const before = idx > 0 && POP_QUIZ[game.qs[idx - 1].q]
 
   return (
     <>
@@ -183,15 +226,19 @@ function Question({ game, uid, joined, join, boss, families, run, busy }) {
         </p>
       )}
 
+      {!open && before && (
+        <p className="text-center text-xs text-slate-300">Önceki: {before[1]} <b className="text-gold-300">{before[2]}</b></p>
+      )}
+
       {boss ? (
         <div className="space-y-2">
-          <button
-            onClick={() => run(() => (open ? nextQuestion(idx) : openAnswer(idx)))}
-            disabled={busy}
-            className={`${open ? 'btn-gold' : 'btn-ghost'} w-full py-3.5`}
-          >
-            {!open ? 'Beklemeden cevabı aç' : last ? '🏁 Sonuçları göster' : 'Sıradaki soru ›'}
-          </button>
+          {open ? (
+            <NextButton last={last} busy={busy} onClick={() => run(() => nextQuestion(idx))} />
+          ) : (
+            <button onClick={() => run(() => openAnswer(idx))} disabled={busy} className="btn-ghost w-full py-3.5">
+              Beklemeden cevabı aç
+            </button>
+          )}
           <button onClick={() => confirm('Yarışma bitsin mi?') && run(endQuiz)} className="w-full py-2 text-xs text-slate-400">Yarışmayı bitir</button>
         </div>
       ) : (
@@ -199,6 +246,17 @@ function Question({ game, uid, joined, join, boss, families, run, busy }) {
       )}
       {open && <Board game={game} families={families} />}
     </>
+  )
+}
+
+// Cevap bir süre ekranda kalsın, herkes görsün.
+function NextButton({ last, busy, onClick }) {
+  const left = useCountdown(RESULT_SECONDS)
+  const label = last ? '🏁 Sonuçları göster' : 'Sıradaki soru ›'
+  return (
+    <button onClick={onClick} disabled={busy || left > 0} className="btn-gold w-full py-3.5">
+      {left > 0 ? `${label} (${left})` : label}
+    </button>
   )
 }
 
@@ -250,6 +308,7 @@ function Ending({ game, families, run, busy, uid, name, joined, join }) {
         {top.length > 0 && <p className="text-sm text-slate-300">80’ler ve 90’ların hafızası</p>}
       </div>
       <Board game={game} families={families} full />
+      <Night game={game} families={families} />
       {joined ? (
         <button onClick={() => run(() => startQuiz(uid, name))} disabled={busy} className="btn-gold w-full py-3.5">🔁 Yeni sorularla tekrar</button>
       ) : (

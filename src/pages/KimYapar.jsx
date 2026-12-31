@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext.jsx'
+import { useCountdown } from '../lib/countdown.js'
 import { useWakeLock } from '../lib/wakeLock.js'
 import {
   RESULT_SECONDS,
@@ -76,21 +77,6 @@ export default function KimYapar() {
       {game?.status === 'end' && <Ending {...shared} />}
     </div>
   )
-}
-
-// Ekrana geldiği andan itibaren geri sayar (telefon saatleri farklı olabilir, ortak saat kullanma).
-function useCountdown(seconds) {
-  const [left, setLeft] = useState(seconds)
-  useEffect(() => {
-    const end = Date.now() + seconds * 1000
-    const t = setInterval(() => {
-      const s = Math.max(0, Math.ceil((end - Date.now()) / 1000))
-      setLeft(s)
-      if (!s) clearInterval(t)
-    }, 250)
-    return () => clearInterval(t)
-  }, [seconds])
-  return left
 }
 
 function Night({ log }) {

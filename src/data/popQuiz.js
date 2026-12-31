@@ -46,7 +46,7 @@ export const POP_QUIZ = [
   ['📺', 'Türkiye’nin ilk özel televizyon kanalı hangisi?', 'Star (Magic Box)', 'Show TV', 'Kanal D', 'ATV'],
   ['📺', 'Susam Sokağı’nda Edi’nin ev arkadaşı kim?', 'Büdü', 'Minik Kuş', 'Kurabiye Canavarı', 'Kırpık'],
   ['📺', '“Siyaset Meydanı”nı kim sunardı?', 'Ali Kırca', 'Reha Muhtar', 'Uğur Dündar', 'Mehmet Ali Birand'],
-  ['📺', 'Haberdeki “Acı var mı, acı?” sorusuyla hatırlanan kim?', 'Reha Muhtar', 'Ali Kırca', 'Savaş Ay', 'Uğur Dündar'],
+  ['📺', 'Taş Devri’nde Fred’in komşusu ve en iyi arkadaşı kim?', 'Barni', 'Dino', 'Bam Bam', 'Vilma'],
   ['📺', 'Kara Şimşek’teki konuşan arabanın adı ne?', 'KITT', 'Herbie', 'Bumblebee', 'DeLorean'],
   ['📺', 'Dallas’ın kötü adamı kimdi?', 'J.R.', 'Bobby', 'Cliff', 'Ray'],
   ['📺', '“Köle Isaura” hangi ülkenin dizisiydi?', 'Brezilya', 'Meksika', 'Arjantin', 'İspanya'],
