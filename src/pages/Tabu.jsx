@@ -13,6 +13,7 @@ import {
   submitTabuAnswer,
   subscribeTabuGame,
   updateTabuSettings,
+  watchTabuCard,
 } from '../lib/tabu.js'
 
 const DURATIONS = [60, 90, 120]
@@ -25,7 +26,7 @@ const LEVELS = [
 
 export default function Tabu() {
   useWakeLock()
-  const { user, admin } = useAuth()
+  const { user, profile, admin } = useAuth()
   const [game, setGame] = useState(null)
   const [settings, setSettings] = useState({ tabuAdminOnly: false })
   const [timeLeft, setTimeLeft] = useState(60)
@@ -124,12 +125,16 @@ export default function Tabu() {
   
   if (game.status === 'playing' || game.status === 'paused') {
     const isPaused = game.status === 'paused'
+    const watchers = game.watchers || {}
+    const watching = user.uid in watchers
+    const seesCard = isNarrator || watching // kelimeyi başka kimse görmez
+    const team = game.teams[game.turn].name
     return (
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <span className="text-sm text-slate-300">
             {game.teams[game.turn].name} anlatıyor
-            {!isNarrator && <span className="ml-2 px-2 py-0.5 bg-blue-500/20 text-blue-300 rounded text-xs">Denetçi Modu</span>}
+            {watching && !isNarrator && <span className="ml-2 px-2 py-0.5 bg-blue-500/20 text-blue-300 rounded text-xs">Denetçi Modu</span>}
           </span>
           <span
             className={`font-display text-2xl font-bold tabular-nums ${
@@ -140,6 +145,7 @@ export default function Tabu() {
           </span>
         </div>
 
+        {seesCard ? (
         <div className={`card overflow-hidden transition ${isPaused ? 'opacity-50 blur-sm' : ''}`}>
           <div className="bg-gradient-to-b from-gold-400 to-gold-600 text-night-950 text-center py-4">
             <div className="font-display text-3xl font-extrabold">{game.activeCard?.word}</div>
@@ -152,6 +158,27 @@ export default function Tabu() {
             ))}
           </ul>
         </div>
+        ) : (
+          <div className="card p-6 text-center">
+            <div className="text-5xl">🙈</div>
+            <h2 className="mt-2 font-display text-xl font-bold">Kelime gizli</h2>
+            <p className="mt-1 text-sm text-slate-300">
+              {team} takımındaysan anlatanı dinle ve tahmin et!
+            </p>
+            <button
+              onClick={() =>
+                confirm(`${team} takımında DEĞİLSEN aç. Kelimeyi göreceksin ve adın herkese görünecek. Açılsın mı?`) &&
+                watchTabuCard(user.uid, profile?.name).catch(() => alert('Açılamadı, tekrar dene.'))
+              }
+              className="btn-ghost mt-4 w-full py-3 text-sm"
+            >
+              👀 Rakip takımdanım, denetleyeceğim
+            </button>
+          </div>
+        )}
+        {Object.keys(watchers).length > 0 && (
+          <p className="text-center text-xs text-slate-300">👀 Kelimeyi gören denetçiler: {Object.values(watchers).join(', ')}</p>
+        )}
 
         {isNarrator ? (
           <>
@@ -174,7 +201,7 @@ export default function Tabu() {
         ) : (
           <div className="text-center p-4 bg-night-900/50 rounded-xl border border-white/10">
             <p className="text-slate-300 text-sm">Şu an ekranı anlatan kişi yönetiyor.</p>
-            <p className="text-xs text-slate-500 mt-1">Siz sadece kelimeleri denetleyebilirsiniz.</p>
+            {watching && <p className="text-xs text-slate-400 mt-1">Yasaklı kelime derse söyle, anlatan Tabu’ya bassın.</p>}
             {isPaused && <p className="text-rose-400 text-sm font-bold mt-2">Oyun Duraklatıldı!</p>}
             {/* Anlatanın telefonu kapandıysa oyun kilitlenmesin */}
             {!isPaused && timeLeft <= 0 && (
@@ -305,7 +332,7 @@ export default function Tabu() {
         
         {canStart ? (
           <button onClick={startRound} className="btn-gold w-full py-3.5">
-            ▶️ Turu başlat ({game.duration} sn)
+            ▶️ Ben anlatıyorum, başlat ({game.duration} sn)
           </button>
         ) : (
           <div className="bg-night-900/50 border border-white/10 rounded-lg p-3">

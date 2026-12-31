@@ -50,6 +50,7 @@ export async function startTabuRound(uid, card, duration) {
   await updateDoc(GAME(), {
     status: 'playing',
     startedBy: uid,
+    watchers: {}, // bu turda kartı açan denetçiler {uid: isim}
     activeCard: card,
     playedCards: arrayUnion(card.word), // aynı kart gece boyu kimseye tekrar gelmesin
     round: { correct: 0, pass: 0, tabu: 0 },
@@ -57,6 +58,9 @@ export async function startTabuRound(uid, card, duration) {
     expiresAt: Date.now() + duration * 1000,
   })
 }
+
+// Rakip takımdan denetçi: kartı görür, adı herkese görünür.
+export const watchTabuCard = (uid, name) => updateDoc(GAME(), { [`watchers.${uid}`]: name || 'Biri' })
 
 // Cevap (doğru, pas, tabu)
 export async function submitTabuAnswer(type, newCard, currentRound) {
