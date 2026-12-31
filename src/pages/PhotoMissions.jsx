@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useAuth } from '../context/AuthContext.jsx'
-import { isCloudinaryConfigured, uploadToCloudinary } from '../cloudinary.js'
+import { cldUrl, isCloudinaryConfigured, uploadToCloudinary } from '../cloudinary.js'
 import {
   addMission,
   addSub,
@@ -18,6 +19,9 @@ const niceName = (s = '') =>
     .filter(Boolean)
     .map((w) => w.charAt(0).toLocaleUpperCase('tr') + w.slice(1).toLocaleLowerCase('tr'))
     .join(' ')
+
+// f_auto: iPhone'un HEIC fotoğrafı da her telefonda açılsın.
+const photoSrc = (s, size) => (s.publicId ? cldUrl(s.publicId, `${size},q_auto,f_auto`) : s.photoUrl)
 
 export default function PhotoMissions() {
   const { profile, user, admin } = useAuth()
@@ -96,6 +100,8 @@ export default function PhotoMissions() {
 
 function MissionCard({ mission, subs, uid, admin, name }) {
   const [uploading, setUploading] = useState(false)
+  const [openId, setOpenId] = useState(null)
+  const opened = subs.find((s) => s.id === openId)
   const canDelMission = admin || mission.byUid === uid
   const best = subs[0] && likeCount(subs[0]) > 0 ? subs[0].id : null
 
@@ -154,17 +160,19 @@ function MissionCard({ mission, subs, uid, admin, name }) {
             const isBest = s.id === best
             return (
               <div key={s.id} className={`relative rounded-xl overflow-hidden ${isBest ? 'ring-2 ring-gold-400' : ''}`}>
-                <img src={s.photoUrl} alt="" className="w-full h-32 object-cover" />
+                <button onClick={() => setOpenId(s.id)} className="block w-full" aria-label={`${niceName(s.byName)} fotoğrafını büyüt`}>
+                  <img src={photoSrc(s, 'c_fill,w_500,h_400')} alt="" loading="lazy" className="w-full h-40 object-cover" />
+                </button>
                 {isBest && (
                   <span className="absolute top-1 left-1 bg-gold-500 text-night-950 text-[10px] font-bold px-1.5 py-0.5 rounded">
                     🏆 Önde
                   </span>
                 )}
-                <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/70 to-transparent p-1.5 flex items-center justify-between">
+                <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/70 to-transparent p-1.5 flex items-center justify-between pointer-events-none">
                   <span className="text-[10px] text-white/90 truncate">{niceName(s.byName)}</span>
                   <button
                     onClick={() => toggleLike(s.id, uid, liked)}
-                    className={`text-xs px-1.5 rounded ${liked ? 'text-rose-400' : 'text-white/80'}`}
+                    className={`pointer-events-auto px-2 py-1 text-sm rounded ${liked ? 'text-rose-400' : 'text-white/80'}`}
                   >
                     {liked ? '❤️' : '🤍'} {n > 0 ? n : ''}
                   </button>
@@ -172,7 +180,7 @@ function MissionCard({ mission, subs, uid, admin, name }) {
                 {(admin || s.byUid === uid) && (
                   <button
                     onClick={() => confirm('Fotoğrafı sil?') && removeSub(s.id)}
-                    className="absolute top-1 right-1 bg-black/50 text-white/90 text-[10px] w-5 h-5 rounded-full"
+                    className="absolute top-1 right-1 bg-black/50 text-white/90 text-xs w-7 h-7 rounded-full"
                     aria-label="Sil"
                   >
                     ✕
@@ -183,6 +191,34 @@ function MissionCard({ mission, subs, uid, admin, name }) {
           })}
         </div>
       )}
+      {opened && <PhotoViewer sub={opened} title={mission.title} uid={uid} onClose={() => setOpenId(null)} />}
     </section>
+  )
+}
+
+function PhotoViewer({ sub, title, uid, onClose }) {
+  const liked = !!(sub.likes && uid in sub.likes)
+  useEffect(() => {
+    const onKey = (e) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex flex-col bg-black/95" role="dialog" aria-label={title} onClick={onClose}>
+      <div className="flex items-center gap-3 p-4">
+        <div className="min-w-0 flex-1">
+          <div className="truncate font-bold">{title}</div>
+          <div className="text-sm text-slate-300">{niceName(sub.byName)}</div>
+        </div>
+        <button onClick={onClose} className="btn-ghost shrink-0 px-4 py-2 text-sm">✕ Kapat</button>
+      </div>
+      <img src={photoSrc(sub, 'c_limit,w_1600,h_1600')} alt="" className="min-h-0 w-full flex-1 object-contain" />
+      <div className="p-4 text-center" onClick={(e) => e.stopPropagation()}>
+        <button onClick={() => toggleLike(sub.id, uid, liked)} className="btn-ghost px-6 py-3">
+          {liked ? '❤️ Beğendin' : '🤍 Beğen'} · {likeCount(sub)}
+        </button>
+      </div>
+    </div>,
+    document.body,
   )
 }
