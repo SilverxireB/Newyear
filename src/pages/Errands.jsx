@@ -223,11 +223,11 @@ export default function Errands() {
         <p className="text-xs text-slate-500 mb-3">Her onay 1 puan</p>
         {board.length > 0 ? (
           <ul className="space-y-2">
-            {board.slice(0, 8).map((r, i) => (
+            {board.slice(0, 30).map((r, i) => (
               <li key={r.uid} className="flex items-center gap-3 text-sm">
-                <span className="w-5 text-center">{['🥇', '🥈', '🥉'][i] || i + 1}</span>
+                <span className="w-5 text-center">{r.points < 0 ? '🚨' : (r.points > 0 && ['🥇', '🥈', '🥉'][i]) || i + 1}</span>
                 <span className="flex-1 truncate">{niceName(r.name)}</span>
-                <span className="text-gold-300 font-semibold">{r.points}</span>
+                <span className={`font-semibold ${r.points < 0 ? 'text-rose-400' : 'text-gold-300'}`}>{r.points}</span>
                 {r.trips > 0 && <span className="text-[11px] text-slate-500">({r.trips} sefer)</span>}
               </li>
             ))}
@@ -242,13 +242,13 @@ export default function Errands() {
           <ul className="mt-4 space-y-2 border-t border-white/10 pt-3">
             {bonuses.slice(0, 20).map((b) => (
               <li key={b.id} className="flex items-start gap-2 text-sm">
-                <span className="shrink-0 font-bold text-gold-300">+{b.points}</span>
+                <span className={`shrink-0 font-bold ${b.points < 0 ? 'text-rose-400' : 'text-gold-300'}`}>{b.points < 0 ? `🚨 ${b.points}` : `⭐ +${b.points}`}</span>
                 <span className="min-w-0 flex-1 break-words">
                   <b>{niceName(b.broughtByName)}</b>: {b.item}
-                  <span className="block text-xs text-slate-400">{niceName(b.byName)} verdi</span>
+                  <span className="block text-xs text-slate-400">{niceName(b.byName)} {b.points < 0 ? 'ceza kesti' : 'verdi'}</span>
                 </span>
                 {admin && (
-                  <button onClick={() => confirm('Bu ekstra puan silinsin mi?') && act(removeErrand(b.id))} className="px-1 text-slate-400" aria-label="Ekstra puanı sil">✕</button>
+                  <button onClick={() => confirm(b.points < 0 ? 'Bu ceza silinsin mi?' : 'Bu ekstra puan silinsin mi?') && act(removeErrand(b.id))} className="px-1 text-slate-400" aria-label="Ekstra puanı sil">✕</button>
                 )}
               </li>
             ))}
@@ -313,7 +313,8 @@ export default function Errands() {
 
 // Kendine puan veremezsin; sebep zorunlu ve herkese görünür.
 function BonusForm({ uid, name }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState('') // '' | 'odul' | 'ceza'
+  const penalty = open === 'ceza'
   const [users, setUsers] = useState([])
   const [to, setTo] = useState('')
   const [reason, setReason] = useState('')
@@ -331,8 +332,8 @@ function BonusForm({ uid, name }) {
     setError('')
     setBusy(true)
     try {
-      await giveBonus({ reason, points, to: { uid: to, name: person.name }, uid, name })
-      setOpen(false)
+      await giveBonus({ reason, points: penalty ? -points : points, to: { uid: to, name: person.name }, uid, name })
+      setOpen('')
       setTo('')
       setReason('')
       setPoints(1)
@@ -345,10 +346,14 @@ function BonusForm({ uid, name }) {
 
   if (!open)
     return (
-      <button onClick={() => setOpen(true)} className="btn-ghost mt-4 w-full py-2.5 text-sm">⭐ Ekstra iyilik puanı ver</button>
+      <div className="mt-4 grid grid-cols-2 gap-2">
+        <button onClick={() => setOpen('odul')} className="btn-ghost px-2 py-2.5 text-sm">⭐ Ekstra puan ver</button>
+        <button onClick={() => setOpen('ceza')} className="btn-ghost px-2 py-2.5 text-sm">🚨 Ceza kes</button>
+      </div>
     )
   return (
     <form onSubmit={submit} className="mt-4 space-y-3 border-t border-white/10 pt-4">
+      <h3 className={`font-display font-bold ${penalty ? 'text-rose-300' : 'text-gold-200'}`}>{penalty ? '🚨 Ceza kes' : '⭐ Ekstra puan ver'}</h3>
       <select className="input" value={to} onChange={(e) => setTo(e.target.value)} aria-label="Kime">
         <option value="">Kime?</option>
         {users
@@ -357,7 +362,7 @@ function BonusForm({ uid, name }) {
             <option key={u.uid || u.id} value={u.uid || u.id}>{niceName(u.name)}</option>
           ))}
       </select>
-      <input className="input" placeholder="Sebebi ne? (Örn: Bulaşıkları yıkadı)" maxLength={80} value={reason} onChange={(e) => setReason(e.target.value)} />
+      <input className="input" placeholder={penalty ? 'Suçu ne? (Örn: Son mezeyi yedi)' : 'Sebebi ne? (Örn: Bulaşıkları yıkadı)'} maxLength={80} value={reason} onChange={(e) => setReason(e.target.value)} />
       <div className="grid grid-cols-3 gap-2">
         {[1, 2, 3].map((n) => (
           <button
@@ -367,14 +372,14 @@ function BonusForm({ uid, name }) {
             aria-pressed={points === n}
             className={`rounded-xl border py-2.5 font-bold ${points === n ? 'border-gold-400/70 bg-gold-500/20 text-gold-200' : 'border-white/10 bg-white/5'}`}
           >
-            +{n}
+            {penalty ? '−' : '+'}{n}
           </button>
         ))}
       </div>
       {error && <p className="text-sm text-rose-400" role="alert">{error}</p>}
       <div className="flex gap-2">
-        <button type="button" onClick={() => setOpen(false)} className="btn-ghost flex-1 py-2.5 text-sm">Vazgeç</button>
-        <button disabled={busy} className="btn-gold flex-1 py-2.5 text-sm">Ver</button>
+        <button type="button" onClick={() => { setOpen(''); setError('') }} className="btn-ghost flex-1 py-2.5 text-sm">Vazgeç</button>
+        <button disabled={busy} className="btn-gold flex-1 py-2.5 text-sm">{penalty ? 'Cezayı kes' : 'Ver'}</button>
       </div>
     </form>
   )
