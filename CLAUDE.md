@@ -28,6 +28,7 @@
 - **Fal Köşesi (`/kehanet`, `src/pages/Kehanet.jsx`, `src/lib/kehanet.js`, `src/data/tarot.js`, sunucu `api/kehanet.js`):** Claude ile tarot (kapalı desteden 3 kart) ve kahve falı (2 fincan + 1 tabak fotoğrafı, saklanmaz). Hedef kitle 35-40 yaş beyaz yaka; çocuksu/absürt dil İSTENMİYOR. Eski kehanet + kadeh konuşması beğenilmedi, geri getirme. Ortak akış `wishes`. Anahtar YALNIZCA Vercel ortam değişkeni `ANTHROPIC_API_KEY` (repoya/istemciye ASLA koyma). Giriş + aile şartı, kişi başı 24 saatte 10 istek.
 - **Kim Yapar? (`/kimyapar`, `src/pages/KimYapar.jsx`, `src/lib/kimYapar.js`, sorular `src/data/kimYapar.js`):** tek doküman `polls/kimyapar`, tüm yazmalar transaction. Katılanlar gizli oy verir, son oyla sonuç açılır; telefonu olmayan elle eklenir (seçilir, oy vermez). Yetişkin/aile modu.
 - **Hazır müzik listesi:** arama hakkı harcamadan şarkı seçme (`src/components/ReadyList.jsx`, `src/lib/musicLibrary.js`, elle seçilmiş adlar `src/data/songPicks.js`, veri `music/library`). Yönetim'de tek düğme: varsayılan çalma listesi (`DEFAULT_LISTS`) + seçilmiş 198 şarkı 70'er hazırlanır (her biri 1 arama, bir kez).
+- **80'ler 90'lar Quiz (`/quiz`, `src/pages/PopQuiz.jsx`, `src/lib/popQuiz.js`, sorular `src/data/popQuiz.js`):** ekip kendisi istedi (eski "quiz istemiyoruz" geçersiz). Tek doküman `polls/popquiz`; cevaplar transaction'sız alan yazımı, puan cevaplardan hesaplanır, aile puanı ortalama. Yalnız emin olunan bilgiyi soru yap, sona ekle.
 - **Puan sıfırlama:** Yönetim → "Puanları sıfırla" (`src/lib/reset.js`): müzik, getir, ödüller, Kim Yapar. Masraf sıfırlama ("Yeni yıla hazırla") da Yönetim'de, SIFIRLA yazarak onaylı; masraflar CANLI kullanılıyor, silme.
 - **Splash:** sinematik açılış (halka+logo+kıvılcım+harf harf başlık). Zorunlu min bekleme (eski `minWait`) KALDIRILDI — splash sadece `loading` sürerken görünür (App.jsx). Geri ekleme.
 
@@ -52,5 +53,5 @@ users, families, expenses, tombala(+cards), listitems, photos, vampir(+roles), w
 ## Bekleyen fikirler (kullanıcı onaylı sıra yok)
 - Tabu destesini 1000+ karta büyütme (zor+kaliteli kelimeler)
 - Menü/nöbet çizelgesi, ödeme takibi ("ödendi ✓"), aile vs aile puan tablosu, gece yarısı 00:00 kutlama animasyonu, yıldan yıla arşiv
-- Daha önce sunulan ama kullanıcının "bunlar değil" dediği fikirler: gizli hediye çekilişi, zaman kapsülü, quiz — ısrarla önerme
+- Daha önce sunulan ama kullanıcının "bunlar değil" dediği fikirler: gizli hediye çekilişi, zaman kapsülü — ısrarla önerme
 - Google OAuth branding: kullanıcı "Newyear Traitors" adını ve logoyu (public/icon-512.png) Google Cloud Branding'e girdi/giriyor

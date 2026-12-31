@@ -5,6 +5,7 @@ const GAMES = [
   { to: '/tombala', icon: '🎱', title: 'Tombala', sub: 'Yönetici başlatır. Kartını seç, numaralar sitede çekilir' },
   { to: '/tabu', icon: '🃏', title: 'Tabu', sub: 'İki takım. Yasaklı kelimeleri söylemeden anlat' },
   { to: '/vampir', icon: '🧛', title: 'Vampir Köylü', sub: 'Yönetici dağıtır. Gizli rolün kendi telefonunda çıkar' },
+  { to: '/quiz', icon: '📼', title: '80’ler 90’lar Quiz', sub: 'Şarkılar, diziler, filmler. Aileler yarışıyor' },
   { to: '/kimyapar', icon: '👀', title: 'Kim Yapar?', sub: '“Bunu kim yapar?” Herkes gizlice birini seçer' },
   { to: '/kehanet', icon: '🔮', title: 'Fal Köşesi', sub: 'Tek başına. Tarot çek ya da kahve falına baktır' },
   { to: '/gorevler', icon: '📸', title: 'Foto Görev', sub: 'Görevi yap, fotoğrafını yükle, en beğenilen kazansın' },

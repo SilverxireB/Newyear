@@ -19,6 +19,7 @@ import Tombala from './pages/Tombala.jsx'
 import Tabu from './pages/Tabu.jsx'
 import Vampir from './pages/Vampir.jsx'
 import Kehanet from './pages/Kehanet.jsx'
+import PopQuiz from './pages/PopQuiz.jsx'
 import KimYapar from './pages/KimYapar.jsx'
 import Admin from './pages/Admin.jsx'
 
@@ -49,6 +50,7 @@ export default function App() {
           <Route path="/oyunlar" element={<Oyunlar />} />
           <Route path="/tombala" element={<Tombala />} />
           <Route path="/tabu" element={<Tabu />} />
+          <Route path="/quiz" element={<PopQuiz />} />
           <Route path="/kimyapar" element={<KimYapar />} />
           <Route path="/vampir" element={<Vampir />} />
           <Route path="/yonetim" element={admin ? <Admin /> : <Navigate to="/" replace />} />

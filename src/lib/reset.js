@@ -42,6 +42,12 @@ export const RESETS = [
     desc: 'Oyun, oyuncular, oylar ve çıkmış sorular.',
     run: () => deleteDoc(doc(db, 'polls', 'kimyapar')),
   },
+  {
+    id: 'popquiz',
+    label: '📼 80’ler 90’lar Quiz',
+    desc: 'Yarışma, katılanlar, puanlar ve çıkmış sorular.',
+    run: () => deleteDoc(doc(db, 'polls', 'popquiz')),
+  },
 ]
 
 // Yeni yıla hazırlık: tüm masraflar + tombala kâr/zararı. Ayrı ve yazarak onaylı tutulur.

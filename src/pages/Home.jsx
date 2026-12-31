@@ -8,13 +8,13 @@ import { subscribeErrands } from '../lib/errands.js'
 import { useLiveGames } from '../lib/live.js'
 import { subscribeQueue } from '../lib/music.js'
 
-const GAME_ICONS = { '/tombala': '🎱', '/tabu': '🃏', '/vampir': '🧛', '/kimyapar': '👀' }
+const GAME_ICONS = { '/tombala': '🎱', '/tabu': '🃏', '/vampir': '🧛', '/kimyapar': '👀', '/quiz': '📼' }
 
 // Bölüm adı değil, yapılacak iş yazar: ilk kez açan da ne olacağını anlasın.
 const ACTIONS = [
   { to: '/muzik', icon: '🎵', title: 'Şarkı çaldır', sub: 'Şarkını seç, sırası gelince hoparlörde çalsın' },
   { to: '/getir', icon: '🙋', title: 'Bir şey iste', sub: 'Su, buz, çay… Mutfağa kalkan getirsin' },
-  { to: '/oyunlar', icon: '🎮', title: 'Oyun oyna', sub: 'Tombala, Tabu, Vampir Köylü, fal' },
+  { to: '/oyunlar', icon: '🎮', title: 'Oyun oyna', sub: 'Tombala, Tabu, 90’lar quiz, Vampir Köylü' },
   { to: '/album', icon: '📸', title: 'Fotoğraf yükle', sub: 'Çektiklerin herkesin albümüne düşsün' },
   { to: '/masraf', state: { add: true }, icon: '💸', title: 'Harcama yaz', sub: 'Ortak bir şey aldıysan tutarını gir' },
   { to: '/liste', icon: '🛒', title: 'Listeye bak', sub: 'Ne alınacak, kim ne getirecek' },
