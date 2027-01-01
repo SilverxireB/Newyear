@@ -270,6 +270,11 @@ function Settlement({ settlement, familyById, hasTombala, admin }) {
           <div className="text-xs text-slate-400">Aile başı pay</div>
           <div className="font-display text-xl font-bold">{formatTL(share)}</div>
         </div>
+        {hasTombala && (
+          <p className="col-span-2 text-xs text-slate-400">
+            Tombala bu toplamda yok; yalnız aşağıdaki ödemelere eklenir. 🎱
+          </p>
+        )}
       </div>
 
       <div className="card p-4">
@@ -284,14 +289,14 @@ function Settlement({ settlement, familyById, hasTombala, admin }) {
               return (
                 <li
                   key={i}
-                  className="flex items-center gap-2 rounded-xl bg-night-900/60 border border-white/10 p-3"
+                  className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-night-900/60 border border-white/10 p-3"
                 >
                   <Dot color={from?.color} />
                   <span className="text-sm font-medium">{from?.name}</span>
                   <span className="text-gold-400">→</span>
                   <Dot color={to?.color} />
-                  <span className="text-sm font-medium flex-1">{to?.name}</span>
-                  <span className="font-semibold tabular-nums text-emerald-400">
+                  <span className="text-sm font-medium">{to?.name}</span>
+                  <span className="ml-auto font-semibold tabular-nums text-emerald-400">
                     {formatTL(t.amount)}
                   </span>
                 </li>
@@ -303,51 +308,32 @@ function Settlement({ settlement, familyById, hasTombala, admin }) {
 
       <div className="card p-4">
         <h3 className="font-display font-bold mb-3">Aile bazında</h3>
-        {hasTombala && (
-          <div className="mb-2 grid grid-cols-[1fr_auto_auto_auto] gap-x-3 text-[10px] uppercase tracking-wide text-slate-500">
-            <span>Aile</span>
-            <span className="text-right">Masraf</span>
-            <span className="text-right w-20">Tombala</span>
-            <span className="text-right w-20">Toplam</span>
-          </div>
-        )}
         <ul className="space-y-2">
           {Object.entries(perFamily).map(([id, v]) => {
             const fam = familyById[id]
             return (
-              <li
-                key={id}
-                className={`items-center text-sm ${
-                  hasTombala
-                    ? 'grid grid-cols-[1fr_auto_auto_auto] gap-x-3'
-                    : 'flex gap-2'
-                }`}
-              >
-                <span className="flex items-center gap-2 min-w-0">
+              <li key={id} className="text-sm">
+                <div className="flex items-center gap-2">
                   <Dot color={fam?.color} />
-                  <span className="truncate">{fam?.name}</span>
-                </span>
-                {hasTombala ? (
-                  <>
-                    <Signed v={v.expenseBalance} className="text-right tabular-nums w-16" />
-                    <Signed v={v.tombalaNet} className="text-right tabular-nums w-20" tombala />
-                    <Signed v={v.balance} className="text-right tabular-nums w-20 font-semibold" />
-                  </>
-                ) : (
-                  <>
-                    <span className="flex-1 text-slate-400 tabular-nums text-right">
-                      ödedi {formatTL(v.paid)}
-                    </span>
-                    <Signed v={v.balance} className="w-24 text-right tabular-nums font-medium" />
-                  </>
-                )}
+                  <span className="min-w-0 flex-1 truncate font-medium">{fam?.name}</span>
+                  <Signed v={v.balance} className="tabular-nums font-semibold" />
+                </div>
+                <div className="flex flex-wrap gap-x-3 pl-5 text-xs text-slate-400">
+                  <span>Ödedi {formatTL(v.paid)}</span>
+                  {hasTombala && (
+                    <>
+                      <span>Masraf <Signed v={v.expenseBalance} className="tabular-nums" /></span>
+                      <span>Tombala <Signed v={v.tombalaNet} className="tabular-nums" tombala /></span>
+                    </>
+                  )}
+                </div>
               </li>
             )
           })}
         </ul>
         {hasTombala && (
           <p className="mt-3 text-xs text-slate-500">
-            "Tombala" sütunu oyunlardan gelen kazanç/kayıptır ve toplam borç/alacağa dahildir. 🎱
+            Sağdaki tutar masraf ile tombalanın toplamıdır: artıysa alacaklı, eksiyse borçlu.
           </p>
         )}
         {hasTombala && admin && (

@@ -16,7 +16,7 @@
 - Masraf/borç ailelere göre: 4 aile eşit böler; tombala kâr/zararı (`tombala/ledger`) masraf dengesine eklenir
 
 ## Özellikler (hepsi canlı/Firestore senkron)
-- **Masraf:** ekle/sil, "Kim Kime Borçlu" (greedy denkleştirme), tombala sütunu, admin ledger sıfırlama
+- **Masraf:** ekle/sil, "Kim Kime Borçlu" (greedy denkleştirme), tombala "Toplam masraf"a KATILMAZ yalnız aile dengesine/ödemelere eklenir, admin ledger sıfırlama
 - **Elle oynanan tombala (`src/components/ManualTombala.jsx`, Masraf sayfası):** aile başı verdi/kazandı girilir, toplamlar eşitse `tombala/ledger`'a `manual: true` kaydı; yazan ya da admin siler
 - **Liste:** Alışveriş (üstlenme yok, "alındı" işaretle, kalan sayacı, ekleme kutusu aynı zamanda arama (`src/lib/text.js`), "sadece kalanlar" filtresi, toplu yapıştır, 67 maddelik hazır şablon `src/data/shoppingTemplate.js`) + Getirilecekler (havuz → aileye atama, aile dağılım çubukları)
 - **Albüm:** Cloudinary orijinal kalite upload, blur→net grid, uzun bas + yatay sürükle çoklu seçim, toplu indir/sil, kaydırmalı viewer (min-h-0 fix), yükleme progress
