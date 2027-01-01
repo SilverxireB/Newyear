@@ -46,8 +46,8 @@ export const waitingFor = (g) => Object.keys(g.players).filter((uid) => !g.votes
 export const isRevealed = (g) =>
   g.opened || (Object.keys(g.players).length > 0 && waitingFor(g).length === 0)
 
-export const VOTE_SECONDS = 45 // oy süresi
-export const RESULT_SECONDS = 12 // sonuç en az bu kadar ekranda kalır
+export const VOTE_SECONDS = 15 // oy süresi
+export const RESULT_SECONDS = 5 // sonuç en az bu kadar ekranda kalır
 
 // En çok oy alan(lar)ın adı ve oy sayısı.
 export function winnersOf(g) {
@@ -123,10 +123,6 @@ export const goNext = (round) =>
   change((g) =>
     g.status === 'play' && g.round === round ? { totals: addTotals(g), log: addLog(g), ...nextQuestion(g, g.mode) } : null,
   )
-
-// Beğenilmeyen soruyu oyları saymadan geç.
-export const skipQuestion = (round) =>
-  change((g) => (g.status === 'play' && g.round === round ? nextQuestion(g, g.mode) : null))
 
 export const endGame = (round) =>
   change((g) =>

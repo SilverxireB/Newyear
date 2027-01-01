@@ -18,7 +18,6 @@ import {
   openResult,
   removeExtra,
   setMode,
-  skipQuestion,
   startKimYapar,
   subscribeKimYapar,
   vote,
@@ -209,7 +208,7 @@ function Round({ game, uid, joined, join, run, busy }) {
         <div className="flex justify-between text-sm text-slate-300">
           <span>{game.round}. soru</span>
           {!revealed && (
-            <span className={`font-display text-lg font-bold tabular-nums ${left <= 10 ? 'text-rose-400' : 'text-gold-300'}`}>{left} sn</span>
+            <span className={`font-display text-lg font-bold tabular-nums ${left <= 5 ? 'text-rose-400' : 'text-gold-300'}`}>{left} sn</span>
           )}
         </div>
         <h2 key={game.round} className="mt-2 font-display text-2xl font-bold leading-snug animate-pop">{game.question}</h2>
@@ -250,18 +249,6 @@ function Round({ game, uid, joined, join, run, busy }) {
               Önceki: {prev.q} <b className="text-gold-300">{prev.w.join(' ve ')}</b> ({prev.n} oy)
             </p>
           )}
-          <div className="flex gap-2">
-            <button onClick={() => run(() => skipQuestion(game.round))} disabled={busy} className="btn-ghost flex-1 py-3 text-sm">
-              ⏭️ Soruyu geç
-            </button>
-            <button
-              onClick={() => confirm('Herkes oy vermedi. Sonuç yine de açılsın mı?') && run(() => openResult(game.round))}
-              disabled={busy || waiting.length === voters}
-              className="btn-ghost flex-1 py-3 text-sm disabled:opacity-40"
-            >
-              👀 Sonucu aç
-            </button>
-          </div>
         </>
       )}
 
