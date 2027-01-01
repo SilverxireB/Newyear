@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useWakeLock } from '../lib/wakeLock.js'
 import { notifyGame } from '../lib/push.js'
@@ -83,6 +84,11 @@ export default function Tombala() {
       )}
 
       {game?.status === 'finished' && <ResultView game={game} families={families} />}
+      {game?.status !== 'playing' && (
+        <Link to="/masraf" state={{ tombala: true }} className="btn-ghost block w-full py-3 text-center text-sm">
+          🎱 Masada elle mi oynadınız? Sonucu masrafa gir
+        </Link>
+      )}
       <Rounds rounds={rounds} />
     </div>
   )

@@ -10,6 +10,7 @@ import {
   parseAmount,
   subscribeExpenses,
 } from '../lib/expenses.js'
+import { ManualResults, ManualTombala } from '../components/ManualTombala.jsx'
 import { clearLedger, subscribeLedger, sumLedger } from '../lib/tombala.js'
 
 const CATEGORIES = [
@@ -26,6 +27,7 @@ export default function Expenses() {
   const [families, setFamilies] = useState([])
   const [expenses, setExpenses] = useState([])
   const [ledger, setLedger] = useState([])
+  const enterTombala = useLocation().state?.tombala // Tombala sayfasından gelindi
   const [tab, setTab] = useState(useLocation().state?.tab || 'liste') // 'liste' | 'hesap'
 
   useEffect(() => {
@@ -53,6 +55,9 @@ export default function Expenses() {
   return (
     <div className="space-y-5">
       <AddExpenseForm user={user} profile={profile} />
+      {profile?.familyId && families.length > 0 && (
+        <ManualTombala user={user} name={profile.name} families={families} startOpen={enterTombala} />
+      )}
 
       <div className="flex gap-2">
         <TabBtn active={tab === 'liste'} onClick={() => setTab('liste')}>
@@ -64,11 +69,18 @@ export default function Expenses() {
       </div>
 
       {tab === 'liste' ? (
-        <ExpenseList
-          expenses={expenses}
-          familyById={familyById}
-          canDelete={(e) => admin || e.paidByUid === user.uid}
-        />
+        <>
+          <ManualResults
+            ledger={ledger}
+            familyById={familyById}
+            canDelete={(g) => admin || g.byUid === user.uid}
+          />
+          <ExpenseList
+            expenses={expenses}
+            familyById={familyById}
+            canDelete={(e) => admin || e.paidByUid === user.uid}
+          />
+        </>
       ) : (
         <Settlement
           settlement={settlement}

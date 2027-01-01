@@ -116,6 +116,31 @@ export async function finalizeGame({ game, cards, families }) {
   await updateDoc(GAME(), { status: 'finished', result })
 }
 
+const changeLedger = (fn) =>
+  runTransaction(db, async (tx) => {
+    const ref = doc(db, 'tombala', 'ledger')
+    const s = await tx.get(ref)
+    tx.set(ref, { games: fn(s.exists() ? s.data().games || [] : []) }, { merge: true })
+  })
+
+// Masada elle oynanan oyun: rows = [{familyId, put, won}], toplamlar eşit olmalı.
+export const addManualResult = ({ uid, name, rows }) =>
+  changeLedger((games) => [
+    ...games,
+    {
+      gameId: `elle-${Date.now()}`,
+      manual: true,
+      byUid: uid,
+      byName: name,
+      pot: round2(rows.reduce((s, r) => s + r.put, 0)),
+      perFamily: Object.fromEntries(rows.map((r) => [r.familyId, round2(r.won - r.put)])),
+      awarded: [],
+      at: Date.now(),
+    },
+  ])
+
+export const deleteManualResult = (id) => changeLedger((games) => games.filter((g) => g.gameId !== id))
+
 export function subscribeLedger(cb) {
   return onSnapshot(doc(db, 'tombala', 'ledger'), (snap) => {
     cb(snap.exists() ? snap.data().games || [] : [])
