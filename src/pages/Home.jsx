@@ -5,7 +5,7 @@ import { ensureFamiliesSeeded, subscribeFamilies } from '../lib/families.js'
 import { computeSettlement, formatTL, subscribeExpenses } from '../lib/expenses.js'
 import { shortName } from '../lib/names.js'
 import { subscribeLedger, sumLedger } from '../lib/tombala.js'
-import { claimsForMe, claimsOf, isOpen, penaltiesForMe, subscribeErrands } from '../lib/errands.js'
+import { subscribeVotes, votesForMe } from '../lib/votes.js'
 import { useLiveGames } from '../lib/live.js'
 import { subscribeQueue } from '../lib/music.js'
 
@@ -14,7 +14,7 @@ const GAME_ICONS = { '/tombala': '🎱', '/tabu': '🃏', '/vampir': '🧛', '/k
 // Bölüm adı değil, yapılacak iş yazar: ilk kez açan da ne olacağını anlasın.
 const ACTIONS = [
   { to: '/muzik', icon: '🎵', title: 'Şarkı çaldır', sub: 'Şarkını seç, sırası gelince hoparlörde çalsın' },
-  { to: '/getir', icon: '🙋', title: 'Bir şey iste', sub: 'Su, buz, çay… Mutfağa kalkan getirsin' },
+  { to: '/oylama', icon: '⚖️', title: 'Ödül ya da ceza ver', sub: 'Öner, iki kişi onaylarsa kesinleşir' },
   { to: '/oyunlar', icon: '🎮', title: 'Oyun oyna', sub: 'Tombala, Tabu, 90’lar quiz, Vampir Köylü' },
   { to: '/album', icon: '📸', title: 'Fotoğraf yükle', sub: 'Çektiklerin herkesin albümüne düşsün' },
   { to: '/masraf', state: { add: true }, icon: '💸', title: 'Harcama yaz', sub: 'Ortak bir şey aldıysan tutarını gir' },
@@ -26,7 +26,7 @@ export default function Home() {
   const [families, setFamilies] = useState([])
   const [expenses, setExpenses] = useState([])
   const [ledger, setLedger] = useState([])
-  const [errands, setErrands] = useState([])
+  const [votes, setVotes] = useState([])
   const live = useLiveGames()
   const [queue, setQueue] = useState([]) // yalnız sıra; music/state sık yazılır, burada dinleme (kota)
 
@@ -35,7 +35,7 @@ export default function Home() {
     const u1 = subscribeFamilies(setFamilies)
     const u2 = subscribeExpenses(setExpenses)
     const u3 = subscribeLedger(setLedger)
-    const u4 = subscribeErrands(setErrands, () => {})
+    const u4 = subscribeVotes(setVotes, () => {})
     const u5 = subscribeQueue(setQueue)
     return () => {
       u1()
@@ -54,20 +54,12 @@ export default function Home() {
   const myBalance = settlement.perFamily[profile?.familyId]?.balance ?? 0
 
   const debt = Math.round(myBalance)
-  const waiting = errands.filter((e) => isOpen(e) && !Object.keys(claimsOf(e)).length && Date.now() - (e.addedAt || 0) < 12 * 3600000)
-  const arrived = claimsForMe(errands, user.uid)
-  const trials = penaltiesForMe(errands, user.uid)
+  const trials = votesForMe(votes, user.uid)
   const song = queue[0]
 
   const now = [
     ...Object.entries(live).map(([to, text]) => ({ to, icon: GAME_ICONS[to], text })),
-    ...(arrived.length
-      ? [{ id: 'onay', to: '/getir', icon: '👍', text: arrived.length === 1 ? `${shortName(arrived[0].c.n)} getirdi: ${arrived[0].e.item}. Onayla` : `${arrived.length} getiren onayını bekliyor` }]
-      : []),
-    ...(trials.length ? [{ id: 'ceza', to: '/getir', icon: '🚨', text: trials.length === 1 ? `${shortName(trials[0].broughtByName)} ceza yesin mi? Oy ver` : `${trials.length} ceza oyunu bekliyor` }] : []),
-    ...(waiting.length
-      ? [{ to: '/getir', icon: '🙋', text: waiting.length === 1 ? `${shortName(waiting[0].byName)} istiyor: ${waiting[0].item}` : `Mutfaktan ${waiting.length} şey bekleniyor` }]
-      : []),
+    ...(trials.length ? [{ to: '/oylama', icon: '🗳️', text: trials.length === 1 ? `${shortName(trials[0].broughtByName)} ${trials[0].points < 0 ? 'ceza yesin mi' : 'ödül alsın mı'}? Oy ver` : `${trials.length} oylama oyunu bekliyor` }] : []),
     ...(song ? [{ to: '/muzik', icon: '🎵', text: `Şarkı: ${song.title}` }] : []),
   ]
 

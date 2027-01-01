@@ -8,7 +8,7 @@ import Login from './pages/Login.jsx'
 import Home from './pages/Home.jsx'
 import Houses from './pages/Houses.jsx'
 import Music from './pages/Music.jsx'
-import Errands from './pages/Errands.jsx'
+import Votes from './pages/Votes.jsx'
 import Awards from './pages/Awards.jsx'
 import PhotoMissions from './pages/PhotoMissions.jsx'
 import Expenses from './pages/Expenses.jsx'
@@ -40,7 +40,8 @@ export default function App() {
           <Route path="/" element={<Home />} />
           <Route path="/ev" element={<Houses />} />
           <Route path="/muzik" element={<Music />} />
-          <Route path="/getir" element={<Errands />} />
+          <Route path="/oylama" element={<Votes />} />
+          <Route path="/getir" element={<Votes />} />
           <Route path="/oduller" element={<Awards />} />
           <Route path="/kehanet" element={<Kehanet />} />
           <Route path="/gorevler" element={<PhotoMissions />} />

@@ -26,8 +26,8 @@ export const RESETS = [
   },
   {
     id: 'errands',
-    label: '🙋 Mutfaktan Getir puanları',
-    desc: 'İyilik puanları ve tüm istekler (açık olanlar dahil).',
+    label: '⚖️ Ödül ve ceza puanları',
+    desc: 'Tüm ödüller, cezalar ve süren oylamalar.',
     run: () => clearCollection('errands'),
   },
   {
