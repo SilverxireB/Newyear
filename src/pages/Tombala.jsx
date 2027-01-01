@@ -367,9 +367,9 @@ function HostPanel({ game, user, profile, cards, families }) {
             />
           </button>
         </div>
-        <div className="mt-2 flex items-center gap-2">
+        <div className="mt-2 flex flex-wrap items-center gap-2">
           <span className="text-xs text-slate-400">Aralık:</span>
-          {[1, 3, 5, 10].map((s) => (
+          {[1, 2, 3, 5, 10].map((s) => (
             <button
               key={s}
               onClick={() => setSec(s)}
