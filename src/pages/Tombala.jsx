@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useWakeLock } from '../lib/wakeLock.js'
+import { notifyGame } from '../lib/push.js'
 import { subscribeFamilies } from '../lib/families.js'
 import { formatTL } from '../lib/expenses.js'
 import {
@@ -225,6 +226,7 @@ function HostPanel({ game, user, profile, cards, families }) {
         hostName: profile.name,
         bet: m === 'cards' ? bet : 0,
       })
+      if (m === 'cards') notifyGame('tombala')
     } catch {
       alert('Oyun başlatılamadı, tekrar dene.')
     } finally {

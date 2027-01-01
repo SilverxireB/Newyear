@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext.jsx'
 import { ensureFamiliesSeeded, renameFamily, subscribeFamilies } from '../lib/families.js'
 import { deleteUser, setUserFamily, setUserName, setUserRole, subscribeUsers } from '../lib/users.js'
+import Announce from '../components/Announce.jsx'
 import MusicLibraryAdmin from '../components/MusicLibraryAdmin.jsx'
 import { RESETS, resetAllMoney } from '../lib/reset.js'
 import { subscribeSettings, setTabuAdminOnly, setSetting, DEFAULT_SETTINGS } from '../lib/settings.js'
@@ -35,6 +36,8 @@ export default function Admin() {
           Aile adlarını, kişilerin ailesini ve rolleri düzenle.
         </p>
       </div>
+
+      <Announce />
 
       <section className="card p-4">
         <h2 className="font-display font-bold mb-3">Oyun Ayarları</h2>

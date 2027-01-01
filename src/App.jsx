@@ -1,6 +1,8 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { useEffect } from 'react'
+import { Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import { useAuth } from './context/AuthContext.jsx'
 import { MusicProvider } from './context/MusicContext.jsx'
+import { refreshPush } from './lib/push.js'
 import Layout from './components/Layout.jsx'
 import Splash from './components/Splash.jsx'
 import SetupNeeded from './pages/SetupNeeded.jsx'
@@ -35,6 +37,7 @@ export default function App() {
 
   return (
     <MusicProvider>
+      <PushBridge />
       <Layout>
         <Routes>
           <Route path="/" element={<Home />} />
@@ -60,6 +63,18 @@ export default function App() {
       </Layout>
     </MusicProvider>
   )
+}
+
+// Bildirime dokununca açık sekmeyi yenilemeden ilgili sayfaya götür (müzik kesilmesin).
+function PushBridge() {
+  const navigate = useNavigate()
+  useEffect(() => {
+    refreshPush().catch(() => {})
+    const go = (e) => e.data?.go && navigate(e.data.go)
+    navigator.serviceWorker?.addEventListener('message', go)
+    return () => navigator.serviceWorker?.removeEventListener('message', go)
+  }, [navigate])
+  return null
 }
 
 // Bağlantı/izin sorunu: açılış ekranında sonsuza dek beklemek yerine tekrar dene.

@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext.jsx'
 import { subscribeFamilies } from '../lib/families.js'
 import { useCountdown } from '../lib/countdown.js'
 import { useWakeLock } from '../lib/wakeLock.js'
+import { notifyGame } from '../lib/push.js'
 import { POP_QUIZ } from '../data/popQuiz.js'
 import {
   RESULT_SECONDS, ROUNDS, SECONDS, answer, best, endQuiz, fastest, isOpen, joinQuiz, leaveQuiz, nextQuestion, nightTotals, openAnswer, scores, startQuiz,
@@ -49,7 +50,11 @@ export default function PopQuiz() {
   const shared = {
     game, uid, families, run, busy, name,
     joined: !!game?.players[uid],
-    join: () => run(() => joinQuiz(uid, name, profile.familyId)),
+    join: () => run(async () => {
+      const first = game.status === 'lobby' && !Object.keys(game.players).length
+      await joinQuiz(uid, name, profile.familyId)
+      if (first) notifyGame('quiz')
+    }),
     boss: admin || game?.host === uid,
   }
 
@@ -130,7 +135,7 @@ function Lobby({ families, game, uid, joined, join, run, busy, name }) {
         )}
       </section>
       {joined && (
-        <button onClick={() => run(() => startQuiz(uid, name))} disabled={busy} className="btn-gold w-full py-3.5">
+        <button onClick={() => run(() => startQuiz(uid, name).then(() => notifyGame('quiz')))} disabled={busy} className="btn-gold w-full py-3.5">
           ▶️ Herkes tamam, başlat
         </button>
       )}
@@ -311,7 +316,7 @@ function Ending({ game, families, run, busy, uid, name, joined, join }) {
       <Board game={game} families={families} full />
       <Night game={game} families={families} />
       {joined ? (
-        <button onClick={() => run(() => startQuiz(uid, name))} disabled={busy} className="btn-gold w-full py-3.5">🔁 Yeni sorularla tekrar</button>
+        <button onClick={() => run(() => startQuiz(uid, name).then(() => notifyGame('quiz')))} disabled={busy} className="btn-gold w-full py-3.5">🔁 Yeni sorularla tekrar</button>
       ) : (
         <button onClick={join} disabled={busy} className="btn-gold w-full py-3.5">🙋 Sonraki tura katıl</button>
       )}

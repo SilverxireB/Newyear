@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useCountdown } from '../lib/countdown.js'
 import { useWakeLock } from '../lib/wakeLock.js'
+import { notifyGame } from '../lib/push.js'
 import {
   COMMENT_SECONDS,
   MIN_FOR_COMMENTS,
@@ -66,7 +67,11 @@ export default function KimYapar() {
   }
 
   const joined = !!game?.players[uid]
-  const join = () => run(() => joinGame(uid, niceName(profile.name)))
+  const join = () => run(async () => {
+    const first = game.status === 'lobby' && !Object.keys(game.players).length
+    await joinGame(uid, niceName(profile.name))
+    if (first) notifyGame('kimyapar')
+  })
   const shared = { game, uid, joined, join, run, busy }
 
   return (
@@ -198,7 +203,7 @@ function Lobby({ game, uid, joined, join, run, busy }) {
         <p className="text-xs text-slate-500">Elle eklenenler oy veremez ama seçilebilir.</p>
       </section>
 
-      <button onClick={() => run(startKimYapar)} disabled={busy || !ready} className="btn-gold w-full py-3.5 disabled:opacity-40">
+      <button onClick={() => run(() => startKimYapar().then(() => notifyGame('kimyapar')))} disabled={busy || !ready} className="btn-gold w-full py-3.5 disabled:opacity-40">
         ▶️ Başlat ({game.size} soru)
       </button>
       {!ready && (

@@ -35,6 +35,8 @@
 - **Ödül ve ceza (`/oylama`, `src/pages/Votes.jsx`, `src/lib/votes.js`, koleksiyon `errands` içinde `kind:'bonus'`):** sebepli ±1/2/3 puan önerilir; ödül de ceza da 2 onayla kesinleşir, 2 redle gizlenir, arada etkisiz; öneren ve hakkında oylanan oy veremez. `vote` alanı olmayan eski kayıtlar geçerli. Eski "Bir şey iste / Ben getirdim" KALDIRILDI (kullanıcı: işe yaramıyor), geri getirme; eski istek kayıtları veritabanında duruyor, okunmuyor.
 - **Ana sayfa:** yapılacak iş diliyle yazılır ("Şarkı çaldır", "Ödül ya da ceza ver"); "Şu an" kutusu canlı oyun/oylama/şarkıyı gösterir (`src/lib/live.js`). Ev Seçimi bağlantısı yalnız Yönetim'de. Kullanıcı: "herkes anlasın, kimse kullanmıyor" — jargon (challenge, kuyruk, Firestore) yazma.
 
+- **Bildirimler (`public/sw.js`, `src/lib/push.js`, `src/components/PushCard.jsx`, sunucu `api/bildir.js`):** web push, abonelikler `polls/push.subs`. Yalnız oyun başlangıcı, yeni oylama ve yönetici duyurusu (Yönetim → "Herkese duyur"); şarkı/fotoğraf için bildirim ekleme. Gizli anahtar YALNIZCA Vercel `VAPID_PRIVATE_KEY`; eşi değişirse herkesin yeniden izin vermesi gerekir. Aynı oyun için bekleme süreleri `GAMES.wait`. `sw.js`'e önbellek (fetch) ekleme. iPhone'da yalnız ana ekrana eklenmiş sitede çalışır.
+
 ## Bilinen tuzaklar
 - `.card`, üst ve alt çubuğa `backdrop-blur` koyma: uzun listede Honor/Chrome kaydırırken satırları çizemiyor
 - Açık kalan sekme eski sürümde kalır: `UpdateNotice.jsx` haber verir (otomatik yenileme yok, müzik kesilir)

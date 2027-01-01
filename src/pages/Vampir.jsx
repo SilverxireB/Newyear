@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useWakeLock } from '../lib/wakeLock.js'
+import { notifyGame } from '../lib/push.js'
 import { subscribeUsers } from '../lib/users.js'
 import { dealRoles, resetGame, subscribeGame, subscribeMyRole } from '../lib/vampir.js'
 
@@ -162,6 +163,7 @@ function HostPanel({ game, user }) {
     setError('')
     try {
       await dealRoles({ players, vampCount: vc, hostUid: user.uid, hostName: user.displayName })
+      notifyGame('vampir', players.map((p) => p.uid))
     } catch (e) {
       setError(e?.message || 'Dağıtılamadı, tekrar dene.')
     } finally {

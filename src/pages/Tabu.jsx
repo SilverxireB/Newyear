@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useWakeLock } from '../lib/wakeLock.js'
+import { notifyGame } from '../lib/push.js'
 import { TABU_DECK } from '../data/tabuDeck.js'
 import { subscribeSettings } from '../lib/settings.js'
 import {
@@ -104,6 +105,7 @@ export default function Tabu() {
   const startRound = async () => {
     if (!myTurn) return
     await startTabuRound(user.uid, getNextCard(), game.duration)
+    if (game.teams.every((t) => !t.score)) notifyGame('tabu') // yalnız maçın başında
   }
 
   const answer = async (type) => {

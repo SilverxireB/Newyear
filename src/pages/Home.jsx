@@ -6,6 +6,7 @@ import { computeSettlement, formatTL, subscribeExpenses } from '../lib/expenses.
 import { shortName } from '../lib/names.js'
 import { subscribeLedger, sumLedger } from '../lib/tombala.js'
 import { subscribeVotes, votesForMe } from '../lib/votes.js'
+import PushCard from '../components/PushCard.jsx'
 import { useLiveGames } from '../lib/live.js'
 import { subscribeQueue } from '../lib/music.js'
 
@@ -89,6 +90,8 @@ export default function Home() {
           </ul>
         </section>
       )}
+
+      <PushCard />
 
       <section>
         <h2 className="mb-2 px-1 font-display text-lg font-bold">Ne yapmak istiyorsun?</h2>

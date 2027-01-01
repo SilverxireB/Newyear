@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { subscribeUsers } from '../lib/users.js'
 import { niceName, shortName } from '../lib/names.js'
+import { notifyVote } from '../lib/push.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import { VOTES_NEEDED, canVote, castVote, counts, propose, removeVote, scoreBoard, subscribeVotes } from '../lib/votes.js'
 
@@ -63,7 +64,7 @@ export default function Votes() {
                   {all.filter((b) => b.broughtByUid === r.uid && counts(b)).map((b) => (
                     <li key={b.id} className="flex items-start gap-2">
                       <span className={`shrink-0 font-semibold ${b.points < 0 ? 'text-rose-400' : 'text-gold-300'}`}>{sign(b.points)}</span>
-                      <span className="min-w-0 flex-1 break-words">{b.item}</span>
+                      <span className="min-w-0 flex-1 break-words">{b.item} <span className="whitespace-nowrap text-[11px] text-slate-400">({shortName(b.byName)})</span></span>
                       {admin && <button onClick={() => remove(b)} className="px-1 text-slate-400" aria-label="Sil">✕</button>}
                     </li>
                   ))}
@@ -133,7 +134,8 @@ function ProposeForm({ uid, name }) {
     setError('')
     setBusy(true)
     try {
-      await propose({ reason, points: penalty ? -points : points, to: { uid: to, name: person.name }, uid, name })
+      const ref = await propose({ reason, points: penalty ? -points : points, to: { uid: to, name: person.name }, uid, name })
+      notifyVote(ref.id)
       setKind('')
       setTo('')
       setReason('')
