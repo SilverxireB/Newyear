@@ -21,7 +21,6 @@ import {
   okCount,
   unclaimErrand,
   requestBoard,
-  servedCount,
   subscribeErrands,
   toggleAlsoWant,
 } from '../lib/errands.js'
@@ -94,7 +93,7 @@ export default function Errands() {
   )
   const act = (action) => action.catch(() => alert('Olmadı, internetini kontrol edip tekrar dene.'))
   const done = useMemo(
-    () => errands.filter((e) => e.status === 'done' && !isBonus(e)).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0)),
+    () => errands.filter((e) => e.status === 'done' && !isBonus(e) && !(isOffer(e) && !Object.keys(claimsOf(e)).length)).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0)),
     [errands],
   )
   const bonuses = useMemo(() => errands.filter((b) => isBonus(b) && b.vote !== 'no').sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0)), [errands])
@@ -141,7 +140,7 @@ export default function Errands() {
       {forMe.length > 0 && (
         <section className="card border-gold-400/50 p-4">
           <h2 className="font-display font-bold text-gold-200">👍 Onayını bekleyenler</h2>
-          <p className="text-xs text-slate-300">Getirdiyse onayla, 1 puan alsın. Getirmediyse reddet.</p>
+          <p className="text-xs text-slate-300">Getirdiyse onayla, 1 puan alsın. Getirmediyse reddet, 2 ret gelirse silinir.</p>
           <ul className="mt-2 divide-y divide-white/10">
             {forMe.slice(0, 6).map(({ e, by, c }) => (
               <li key={e.id + by} className="flex items-center gap-2 py-2.5">
@@ -337,12 +336,10 @@ export default function Errands() {
                 <div className="min-w-0 flex-1">
                   <div className="text-sm font-semibold break-words">{capTr(e.item)}</div>
                   <div className="text-xs text-slate-400 truncate">
-                    {e.claims
-                      ? isOffer(e) ? 'İstenmeden getirildi' : `İsteyen: ${niceName(e.byName)}`
-                      : `${niceName(e.broughtByName)} getirdi${servedCount(e) > 1 ? ` · ${servedCount(e)} kişiye` : ''}`}
+                    {isOffer(e) ? 'İstenmeden getirildi' : `İsteyen: ${niceName(e.byName)}`}
                   </div>
                 </div>
-                {e.claims && !e.claims[uid] && !isOffer(e) && (
+                {!claimsOf(e)[uid] && !isOffer(e) && (
                   <button onClick={() => act(claimErrand(e.id, uid, profile?.name))} className="shrink-0 py-1 text-xs text-gold-300">Ben de getirdim</button>
                 )}
                 {admin && (
@@ -442,7 +439,7 @@ function BonusForm({ uid, name }) {
 // "Ben getirdim" diyenler. Getiren dışında herkes onaylayabilir; onay geri alınabilir.
 function Claims({ e, uid, name, act }) {
   const rows = Object.entries(claimsOf(e)).sort((a, b) => a[1].at - b[1].at)
-  if (!rows.length || (e.status === 'done' && !e.claims)) return null
+  if (!rows.length) return null
   return (
     <ul className="space-y-1.5">
       {rows.map(([id, c]) => {

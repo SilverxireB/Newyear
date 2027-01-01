@@ -49,28 +49,34 @@ const change = (id, fn) =>
   })
 
 // Getirdim diyenler: claims = {uid: {n: isim, at, ok: {onaylayan uid: isim}}}. Her onay getirene 1 puan.
-// Eski kayıt: tek getiren broughtBy… alanlarında; onay bekliyorsa claims'e çevrilir.
-export const claimsOf = (e) =>
-  e.claims || (e.status === 'pending' ? { [e.broughtByUid]: { n: e.broughtByName, at: e.broughtAt || 0, ok: {} } } : {})
 export const okCount = (c) => Object.keys(c.ok || {}).length
+// En az 2 kişi reddetti ve ret onaydan fazla: getirmemiş sayılır, satır kalkar.
+const noCount = (c) => Object.keys(c.no || {}).length
+const standing = (claims) => Object.fromEntries(Object.entries(claims).filter(([, c]) => noCount(c) < 2 || noCount(c) <= okCount(c)))
+// Eski kayıt: tek getiren broughtBy… alanlarında. Kapanmışsa isteyenler onaylamış sayılır, böylece puanı aynı kalır.
+const oldClaims = (e) => {
+  if (isBonus(e) || !e.broughtByUid) return {}
+  const ok = e.status === 'done' ? { [e.byUid]: e.byName || 'biri', ...e.alsoWant } : {}
+  return { [e.broughtByUid]: { n: e.broughtByName || 'biri', at: e.broughtAt || e.doneAt || 0, ok } }
+}
+export const claimsOf = (e) => standing(e.claims || oldClaims(e))
 export const isOpen = (e) => e.status !== 'done'
 // İstenmeden getirilen: kind 'offer', istek sayılmaz.
 export const isOffer = (e) => e.kind === 'offer'
 
 // En az bir onay varsa istek kapanır, onay geri alınırsa yeniden açılır.
-const withClaims = (e, claims) => {
+const withClaims = (e, all) => {
+  const claims = standing(all)
   const { broughtByUid, broughtByName, broughtAt, ...rest } = e
   const done = isOffer(e) || Object.values(claims).some((c) => okCount(c) > 0)
   return { ...rest, claims, status: done ? 'done' : 'open', doneAt: done ? e.doneAt || Date.now() : null }
 }
 const without = (obj, key) => Object.fromEntries(Object.entries(obj).filter(([k]) => k !== key))
-// Eski usul tek onayla kapanmış kayda dokunma, puanı sabit.
-const isOld = (e) => e.status === 'done' && !e.claims
 
 export const claimErrand = (id, uid, name) =>
   change(id, (e) => {
     const claims = claimsOf(e)
-    return isOld(e) || claims[uid] ? null : withClaims(e, { ...claims, [uid]: { n: name || 'biri', at: Date.now(), ok: {} } })
+    return claims[uid] ? null : withClaims(e, { ...claims, [uid]: { n: name || 'biri', at: Date.now(), ok: {} } })
   })
 
 export const unclaimErrand = (id, uid) =>
@@ -83,7 +89,7 @@ export const unclaimErrand = (id, uid) =>
 export const judgeClaim = (id, claimUid, uid, name, v) =>
   change(id, (e) => {
     const c = claimsOf(e)[claimUid]
-    if (isOld(e) || !c || claimUid === uid) return null
+    if (!c || claimUid === uid) return null
     const put = (key) => (v === key ? { ...c[key], [uid]: name || 'biri' } : without(c[key] || {}, uid))
     return withClaims(e, { ...claimsOf(e), [claimUid]: { ...c, ok: put('ok'), no: put('no') } })
   })
@@ -150,11 +156,6 @@ export async function removeErrand(id) {
   await deleteDoc(doc(db, 'errands', id))
 }
 
-// Getirilen bir kaydın kaç kişiye hizmet ettiği = isteyen (1) + bana da diyenler.
-export function servedCount(e) {
-  return 1 + Object.keys(e.alsoWant || {}).length
-}
-
 // İyilik puanı sıralaması: geçmiş kayıtlardan getirene göre topla.
 export function kindnessBoard(errands) {
   const by = {}
@@ -165,8 +166,7 @@ export function kindnessBoard(errands) {
   }
   for (const e of errands) {
     if (isBonus(e)) counts(e) && add(e.broughtByUid, e.broughtByName, e.points, 0)
-    else if (e.claims) for (const [uid, c] of Object.entries(e.claims)) okCount(c) && add(uid, c.n, okCount(c), 1)
-    else if (e.status === 'done' && e.broughtByUid) add(e.broughtByUid, e.broughtByName, servedCount(e), 1)
+    else for (const [uid, c] of Object.entries(claimsOf(e))) okCount(c) && add(uid, c.n, okCount(c), 1)
   }
   return Object.values(by).sort((a, b) => b.points - a.points)
 }
