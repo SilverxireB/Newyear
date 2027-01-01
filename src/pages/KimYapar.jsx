@@ -3,7 +3,10 @@ import { useAuth } from '../context/AuthContext.jsx'
 import { useCountdown } from '../lib/countdown.js'
 import { useWakeLock } from '../lib/wakeLock.js'
 import {
+  COMMENT_SECONDS,
+  MIN_FOR_COMMENTS,
   RESULT_SECONDS,
+  SIZES,
   VOTE_SECONDS,
   addExtra,
   backToLobby,
@@ -17,9 +20,12 @@ import {
   nightSummary,
   openResult,
   removeExtra,
+  requestComments,
   setMode,
+  setSize,
   startKimYapar,
   subscribeKimYapar,
+  tourSummary,
   vote,
   waitingFor,
 } from '../lib/kimYapar.js'
@@ -67,7 +73,7 @@ export default function KimYapar() {
     <div className="space-y-4">
       <div>
         <h1 className="font-display text-2xl font-bold">👀 Kim Yapar?</h1>
-        <p className="text-slate-400 text-sm">Soru gelir, herkes gizlice birini seçer, sonuç birlikte açılır.</p>
+        <p className="text-slate-400 text-sm">Soru gelir, herkes gizlice birini seçer, sonuç birlikte açılır. Tur bitince kimin ne olduğu ortaya çıkar 😈</p>
       </div>
       {error && <p className="card p-3 text-sm text-rose-300" role="alert">{error}</p>}
       {!game && !error && <p className="text-slate-400">Yükleniyor…</p>}
@@ -135,6 +141,22 @@ function Lobby({ game, uid, joined, join, run, busy }) {
         ))}
       </div>
 
+      <div>
+        <p className="mb-2 text-sm font-semibold">Kaç soru olsun?</p>
+        <div className="grid grid-cols-4 gap-2">
+          {SIZES.map((n) => (
+            <button
+              key={n}
+              onClick={() => run(() => setSize(n))}
+              aria-pressed={game.size === n}
+              className={`rounded-xl border py-2.5 font-bold ${game.size === n ? 'border-gold-400/50 bg-gold-500/15 text-gold-200' : 'border-white/10 bg-white/5'}`}
+            >
+              {n}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {!joined && (
         <button onClick={join} disabled={busy} className="btn-gold w-full py-3.5">
           🙋 Oyuna katıl
@@ -177,7 +199,7 @@ function Lobby({ game, uid, joined, join, run, busy }) {
       </section>
 
       <button onClick={() => run(startKimYapar)} disabled={busy || !ready} className="btn-gold w-full py-3.5 disabled:opacity-40">
-        ▶️ Başlat
+        ▶️ Başlat ({game.size} soru)
       </button>
       {!ready && (
         <p className="text-center text-xs text-slate-400">En az 2 kişi telefonundan katılmalı, toplam 3 kişi olmalı.</p>
@@ -206,7 +228,7 @@ function Round({ game, uid, joined, join, run, busy }) {
     <>
       <section className="card p-6 text-center">
         <div className="flex justify-between text-sm text-slate-300">
-          <span>{game.round}. soru</span>
+          <span>Soru {game.tour.length + 1}/{game.size}</span>
           {!revealed && (
             <span className={`font-display text-lg font-bold tabular-nums ${left <= 5 ? 'text-rose-400' : 'text-gold-300'}`}>{left} sn</span>
           )}
@@ -258,8 +280,8 @@ function Round({ game, uid, joined, join, run, busy }) {
             Oyundan çık
           </button>
         )}
-        <button onClick={() => confirm('Oyun herkes için bitsin mi?') && run(() => endGame(game.round))} className="py-2">
-          Oyunu bitir
+        <button onClick={() => confirm('Tur herkes için burada bitsin mi? Şimdiye kadarki cevaplar yorumlanır.') && run(() => endGame(game.round))} className="py-2">
+          Turu bitir
         </button>
       </div>
     </>
@@ -280,6 +302,7 @@ function Result(props) {
 
 function ResultCard({ game, uid, run, busy }) {
   const left = useCountdown(RESULT_SECONDS)
+  const label = game.tour.length + 1 >= game.size ? '🥁 Sonuçları açıkla' : 'Sıradaki soru →'
   const counts = countVotes(game.votes)
   const rows = candidatesOf(game)
     .map((p) => ({ ...p, n: counts[p.id] || 0 }))
@@ -314,22 +337,131 @@ function ResultCard({ game, uid, run, busy }) {
         {me > 0 && <p className="text-center text-sm text-slate-300">{me} kişi seni seçti 😄</p>}
       </section>
       <button onClick={() => run(() => goNext(game.round))} disabled={busy || left > 0} className="btn-gold w-full py-3.5">
-        {left > 0 ? `Sıradaki soru (${left})` : 'Sıradaki soru →'}
+        {left > 0 ? `${label} (${left})` : label}
       </button>
     </>
   )
 }
 
-function Ending({ game, run, busy }) {
+const DRUM = ['Oylar sayılıyor…', 'Dedikodular tartılıyor…', 'Kim kime ne demiş, bakılıyor…', 'Unvanlar dağıtılıyor…', 'Son itirazlar reddediliyor…']
+
+// Tur sonu: davul sesi bekleyişi → yapay zekâ yorumları (en az 30 sn) → yeni tur.
+function Ending({ game, joined, run, busy }) {
+  const ai = game.ai
+  const enough = game.tour.length >= MIN_FOR_COMMENTS
+  const [late] = useState(ai?.s === 'done') // sonradan giren bekleyişi izlemesin
+  const drum = useCountdown(6)
+
+  useEffect(() => {
+    if (joined && enough && !ai) requestComments().catch(() => {})
+  }, [joined, enough, ai])
+
+  if (enough && ai?.s !== 'error' && (ai?.s !== 'done' || (drum > 0 && !late))) return <Drumroll run={run} busy={busy} />
+
+  const again = <button onClick={() => run(backToLobby)} disabled={busy} className="btn-gold w-full py-3.5">Yeni tur</button>
+  return (
+    <>
+      {ai?.s === 'done' && <Comments ai={ai} run={run} busy={busy} />}
+      {ai?.s === 'error' && (
+        <section className="card p-4 text-center">
+          <p className="text-sm text-slate-300">Yorumlar gelmedi. {ai.msg}</p>
+          <button onClick={() => run(async () => void requestComments(true))} disabled={busy} className="btn-ghost mt-3 w-full py-3 text-sm">🔁 Yorumları tekrar iste</button>
+        </section>
+      )}
+      {enough && <WhoIsWhat game={game} />}
+      <Medals game={game} />
+      {ai?.s !== 'done' && again}
+    </>
+  )
+}
+
+function Drumroll({ run, busy }) {
+  const left = useCountdown(75) // isteyen telefon kapandıysa burada takılmasın
+  return (
+    <section className="card p-8 text-center" role="status">
+      <div className="text-7xl motion-safe:animate-bounce">🥁</div>
+      <h2 className="mt-4 font-display text-2xl font-bold gold-text">Sonuçlar açıklanıyor</h2>
+      <p key={Math.floor(left / 3)} className="mt-2 text-slate-300 animate-pop">{DRUM[Math.floor((75 - left) / 3) % DRUM.length]}</p>
+      {left === 0 && (
+        <div className="mt-5 space-y-2">
+          <button onClick={() => run(async () => void requestComments(true))} disabled={busy} className="btn-gold w-full py-3">🔁 Tekrar dene</button>
+          <button onClick={() => run(backToLobby)} disabled={busy} className="btn-ghost w-full py-3 text-sm">Yorumsuz devam et</button>
+        </div>
+      )}
+    </section>
+  )
+}
+
+function Comments({ ai, run, busy }) {
+  const left = useCountdown(COMMENT_SECONDS)
+  const shown = COMMENT_SECONDS - left + 1 // saniyede bir kişi açılır
+  return (
+    <>
+      <section className="card border-gold-400/50 p-5">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className="font-display text-xl font-bold gold-text">😈 Karneler geldi!</h2>
+          {left > 0 && <span className="text-sm tabular-nums text-slate-300">{left} sn</span>}
+        </div>
+        <p className="mt-2 text-sm text-slate-200">{ai.genel}</p>
+        <ul className="mt-3 divide-y divide-white/10">
+          {ai.people.slice(0, shown).map((p) => (
+            <li key={p.name} className="py-3 animate-pop">
+              <b className="font-display text-gold-200">{p.name}</b>
+              <span className="block text-sm font-semibold text-rose-300">{p.unvan}</span>
+              <p className="mt-1 text-sm text-slate-200">{p.yorum}</p>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-2 text-xs text-slate-400">Yapay zekâ oylara bakıp takıldı, ciddiye almayın 😄</p>
+      </section>
+      <button onClick={() => run(backToLobby)} disabled={busy || left > 0} className="btn-gold w-full py-3.5">
+        {left > 0 ? `Yeni tur (${left})` : 'Yeni tur'}
+      </button>
+    </>
+  )
+}
+
+// Yorumdan bağımsız, gerçek oylara göre: kim hangi soruda birinci seçildi.
+function WhoIsWhat({ game }) {
+  return (
+    <section className="card p-4">
+      <h2 className="font-display text-lg font-bold">🔍 Gerçekte kim neymiş?</h2>
+      <p className="text-xs text-slate-300">Oylarınıza göre, herkesin birinci seçildiği sorular</p>
+      <ul className="mt-2 divide-y divide-white/10">
+        {tourSummary(game).map((r) => (
+          <li key={r.id} className="py-3">
+            <div className="flex items-baseline justify-between gap-2">
+              <b className="font-display text-gold-200">{r.name}</b>
+              <span className="shrink-0 text-xs text-slate-300">{r.wins.length ? `${r.wins.length} soruda birinci` : r.votes ? `${r.votes} oy` : 'hiç oy almadı'}</span>
+            </div>
+            {r.wins.length ? (
+              <ul className="mt-1 space-y-1 text-sm">
+                {r.wins.map((w) => (
+                  <li key={w.q} className="flex justify-between gap-3">
+                    <span className="min-w-0 text-slate-200">{w.q}</span>
+                    <span className="shrink-0 tabular-nums text-slate-400">{w.n}/{w.all}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-1 text-sm text-slate-300">Hiçbir soruda birinci çıkmadı, temiz 😇</p>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function Medals({ game }) {
   const rows = candidatesOf(game)
     .map((p) => ({ ...p, n: game.totals[p.id] || 0 }))
     .filter((p) => p.n > 0)
     .sort((a, b) => b.n - a.n)
   return (
     <>
-      <Night log={game.log} />
       <section className="card p-5">
-        <h2 className="text-center font-display text-lg font-bold">Bu oyunda en çok oy alanlar</h2>
+        <h2 className="text-center font-display text-lg font-bold">Bu turda en çok oy alanlar</h2>
         {rows.length === 0 && <p className="mt-3 text-center text-sm text-slate-400">Hiç oy verilmedi.</p>}
         <ol className="mt-4 space-y-2.5">
           {rows.map((r, i) => (
@@ -341,7 +473,6 @@ function Ending({ game, run, busy }) {
           ))}
         </ol>
       </section>
-      <button onClick={() => run(backToLobby)} disabled={busy} className="btn-gold w-full py-3.5">Yeni oyun</button>
     </>
   )
 }
