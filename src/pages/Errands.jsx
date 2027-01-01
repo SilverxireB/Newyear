@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { subscribeUsers } from '../lib/users.js'
+import { niceName, shortName } from '../lib/names.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import {
   addErrand,
@@ -10,6 +11,10 @@ import {
   claimsOf,
   giveBonus,
   isBonus,
+  canVote,
+  penaltiesForMe,
+  votePenalty,
+  VOTES_NEEDED,
   kindnessBoard,
   removeErrand,
   isOffer,
@@ -31,12 +36,6 @@ const QUICK = [
 const capTr = (s = '') => (s ? s.charAt(0).toLocaleUpperCase('tr') + s.slice(1) : s)
 
 // İsimleri düzgün biçime çevir: "DOĞAN BAHARÖZÜ" → "Doğan Baharözü".
-const niceName = (s = '') =>
-  s
-    .split(' ')
-    .filter(Boolean)
-    .map((w) => w.charAt(0).toLocaleUpperCase('tr') + w.slice(1).toLocaleLowerCase('tr'))
-    .join(' ')
 
 // İsteğe göre sade ikon (bulamazsa 🛎️).
 const ICONS = [
@@ -98,7 +97,7 @@ export default function Errands() {
     () => errands.filter((e) => e.status === 'done' && !isBonus(e)).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0)),
     [errands],
   )
-  const bonuses = useMemo(() => errands.filter(isBonus).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0)), [errands])
+  const bonuses = useMemo(() => errands.filter((b) => isBonus(b) && b.vote !== 'no').sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0)), [errands])
   const board = useMemo(() => kindnessBoard(errands), [errands])
   const askers = useMemo(() => requestBoard(errands), [errands])
 
@@ -122,6 +121,7 @@ export default function Errands() {
     if (item) act(addOffer({ item, uid, name: profile?.name }).then(() => setInput('')))
   }
   const forMe = claimsForMe(errands, uid)
+  const trials = penaltiesForMe(errands, uid).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0))
   const claimProps = { uid, name: profile?.name, act }
 
   return (
@@ -156,6 +156,24 @@ export default function Errands() {
                 <button onClick={() => act(judgeClaim(e.id, by, uid, profile?.name, 'ok'))} className="btn-gold shrink-0 px-3 py-2.5 text-sm">
                   👍 Onayla
                 </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {trials.length > 0 && (
+        <section className="card border-rose-400/50 p-4">
+          <h2 className="font-display font-bold text-rose-300">🚨 Ceza oylaması</h2>
+          <p className="text-xs text-slate-300">{VOTES_NEEDED} kişi onaylarsa ceza yazılır, {VOTES_NEEDED} kişi “Yok” derse silinir.</p>
+          <ul className="mt-2 divide-y divide-white/10">
+            {trials.slice(0, 5).map((b) => (
+              <li key={b.id} className="py-3">
+                <p className="break-words text-sm">
+                  <b>{niceName(b.broughtByName)}</b> {b.points} puan: {b.item}
+                  <span className="block text-xs text-slate-400">{shortName(b.byName)} istiyor</span>
+                </p>
+                <PenaltyVote b={b} uid={uid} name={profile?.name} act={act} />
               </li>
             ))}
           </ul>
@@ -272,7 +290,15 @@ export default function Errands() {
                 <span className={`shrink-0 font-bold ${b.points < 0 ? 'text-rose-400' : 'text-gold-300'}`}>{b.points < 0 ? `🚨 ${b.points}` : `⭐ +${b.points}`}</span>
                 <span className="min-w-0 flex-1 break-words">
                   <b>{niceName(b.broughtByName)}</b>: {b.item}
-                  <span className="block text-xs text-slate-400">{niceName(b.byName)} {b.points < 0 ? 'ceza kesti' : 'verdi'}</span>
+                  <span className="block text-xs text-slate-400">{niceName(b.byName)} {b.points >= 0 ? 'verdi' : b.vote === 'open' ? 'ceza istedi' : 'ceza kesti'}</span>
+                  {b.vote === 'open' && (
+                    <>
+                      <span className="block text-xs text-amber-300">⏳ Oylanıyor, henüz puan düşmedi</span>
+                      <VoteTally b={b} />
+                      {canVote(b, uid) && b.votes?.[uid] && <PenaltyVote b={b} uid={uid} name={profile?.name} act={act} />}
+                    </>
+                  )}
+                  {b.vote === 'yes' && <VoteTally b={b} />}
                 </span>
                 {admin && (
                   <button onClick={() => confirm(b.points < 0 ? 'Bu ceza silinsin mi?' : 'Bu ekstra puan silinsin mi?') && act(removeErrand(b.id))} className="px-1 text-slate-400" aria-label="Ekstra puanı sil">✕</button>
@@ -406,8 +432,9 @@ function BonusForm({ uid, name }) {
       {error && <p className="text-sm text-rose-400" role="alert">{error}</p>}
       <div className="flex gap-2">
         <button type="button" onClick={() => { setOpen(''); setError('') }} className="btn-ghost flex-1 py-2.5 text-sm">Vazgeç</button>
-        <button disabled={busy} className="btn-gold flex-1 py-2.5 text-sm">{penalty ? 'Cezayı kes' : 'Ver'}</button>
+        <button disabled={busy} className="btn-gold flex-1 py-2.5 text-sm">{penalty ? 'Oylamaya sun' : 'Ver'}</button>
       </div>
+      {penalty && <p className="text-xs text-slate-300">{VOTES_NEEDED} kişi onaylamadan ceza yazılmaz. Sen ve ceza yiyen oy veremezsiniz.</p>}
     </form>
   )
 }
@@ -423,7 +450,7 @@ function Claims({ e, uid, name, act }) {
         const mine = id === uid
         const iOk = !!c.ok?.[uid]
         const iNo = !!c.no?.[uid]
-        const names = (o) => Object.values(o).map((x) => niceName(x).split(' ')[0]).join(', ')
+        const names = (o) => Object.values(o).map((x) => shortName(x)).join(', ')
         return (
           <li key={id} className="flex items-center gap-2 rounded-lg border border-gold-400/30 bg-gold-500/10 px-3 py-2 text-sm">
             <span className="min-w-0 flex-1">
@@ -459,5 +486,28 @@ function Claims({ e, uid, name, act }) {
         )
       })}
     </ul>
+  )
+}
+
+function VoteTally({ b }) {
+  const all = Object.values(b.votes || {})
+  const side = (yes) => all.filter((v) => v.yes === yes).map((v) => shortName(v.n)).join(', ')
+  return (
+    <span className="block text-xs text-slate-300">
+      {side(true) && <>👍 {side(true)} </>}
+      {side(false) && <>👎 {side(false)}</>}
+    </span>
+  )
+}
+
+// Oylama bitene kadar oy değiştirilebilir.
+function PenaltyVote({ b, uid, name, act }) {
+  const mine = b.votes?.[uid]?.yes
+  const cls = (on) => `flex-1 rounded-xl border px-3 py-2.5 text-sm font-semibold ${on ? 'border-gold-400/70 bg-gold-500/20 text-gold-200' : 'border-white/15 bg-white/5'}`
+  return (
+    <span className="mt-2 flex gap-2">
+      <button onClick={() => act(votePenalty(b.id, uid, name, false))} aria-pressed={mine === false} className={cls(mine === false)}>👎 Yok, silinsin</button>
+      <button onClick={() => act(votePenalty(b.id, uid, name, true))} aria-pressed={mine === true} className={cls(mine === true)}>👍 Hak etti</button>
+    </span>
   )
 }

@@ -32,7 +32,7 @@
 - **Puan sıfırlama:** Yönetim → "Puanları sıfırla" (`src/lib/reset.js`): müzik, getir, ödüller, Kim Yapar. Masraf sıfırlama ("Yeni yıla hazırla") da Yönetim'de, SIFIRLA yazarak onaylı; masraflar CANLI kullanılıyor, silme.
 - **Splash:** sinematik açılış (halka+logo+kıvılcım+harf harf başlık). Zorunlu min bekleme (eski `minWait`) KALDIRILDI — splash sadece `loading` sürerken görünür (App.jsx). Geri ekleme.
 
-- **Bir şey iste (`/getir`, `errands`):** herkes (birden çok kişi) "Ben getirdim" diyebilir → `claims`; getiren dışında herkes onaylar ya da reddeder (ret puanı düşürmez), her onay getirene 1 puan, ilk onayla istek kapanır. İstenmeden getirilen `kind:'offer'`. Sebepli ekstra puan ya da ceza (±1/2/3) aynı koleksiyonda `kind:'bonus'`.
+- **Bir şey iste (`/getir`, `errands`):** herkes (birden çok kişi) "Ben getirdim" diyebilir → `claims`; getiren dışında herkes onaylar ya da reddeder (ret puanı düşürmez), her onay getirene 1 puan, ilk onayla istek kapanır. İstenmeden getirilen `kind:'offer'`. Sebepli ekstra puan ya da ceza (±1/2/3) aynı koleksiyonda `kind:'bonus'`. Ceza oylanır (`vote`): 2 onayla geçer, 2 redle gizlenir, arada etkisiz; kesen ve ceza yiyen oy veremez.
 - **Ana sayfa:** yapılacak iş diliyle yazılır ("Şarkı çaldır", "Bir şey iste"); "Şu an" kutusu canlı oyun/istek/şarkıyı gösterir (`src/lib/live.js`). Ev Seçimi bağlantısı yalnız Yönetim'de. Kullanıcı: "herkes anlasın, kimse kullanmıyor" — jargon (challenge, kuyruk, Firestore) yazma.
 
 ## Bilinen tuzaklar
@@ -44,6 +44,7 @@
 - Ekran görüntüleri token yakıyor; kısa ve öz çalış, gereksiz dosya okuma
 
 - Müzik oynatıcısı `src/context/MusicContext.jsx`'te (sayfadan bağımsız, gizli). Konum 10 sn'de bir yazılır; sıklaştırma (ücretsiz Firestore kotası: günde 20 bin yazma)
+- Grupta iki Gizem var (Baharözü, Mısırlı): yalnız ilk ad yazma, `shortName` (`src/lib/names.js`) → "Gizem B."
 - Zamanlayıcı içinden oyun verisi okurken `gameRef` kullan (Tabu puanı eski veriden hep 0 yazılıyordu)
 - Tutar girişi `parseAmount` ile okunur ("1.250" = bin iki yüz elli); `parseFloat` kullanma
 - Tombala'da her ödül tek kişinin: 1. çinko bir satırı, 2. çinko İKİ satırı ilk dolduran (`claimWin` transaction)

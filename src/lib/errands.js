@@ -112,11 +112,29 @@ export const claimsForMe = (errands, uid) =>
 
 // Sebepli ekstra iyilik puanı. Aynı koleksiyonda durur (yeni kural GEREKMEZ, sıfırlama da kapsar).
 export const isBonus = (e) => e.kind === 'bonus'
+
+// Ceza oylamayla geçer: VOTES_NEEDED onayla 'yes' (puan düşer), o kadar redle 'no' (gizlenir), arada 'open' (etkisiz).
+// vote alanı olmayan eski ceza ve ekstra puan doğrudan geçerlidir.
+export const VOTES_NEEDED = 2
+export const counts = (b) => !b.vote || b.vote === 'yes'
+// Kesen ve ceza yiyen oy veremez.
+export const canVote = (b, uid) => b.vote === 'open' && uid !== b.byUid && uid !== b.broughtByUid
+export const penaltiesForMe = (errands, uid) => errands.filter((b) => isBonus(b) && canVote(b, uid) && !b.votes?.[uid])
+
+export const votePenalty = (id, uid, name, yes) =>
+  change(id, (b) => {
+    if (!canVote(b, uid)) return null
+    const votes = { ...b.votes, [uid]: { n: name || 'biri', yes } }
+    const n = (v) => Object.values(votes).filter((x) => x.yes === v).length
+    const vote = n(true) >= VOTES_NEEDED ? 'yes' : n(false) >= VOTES_NEEDED ? 'no' : 'open'
+    return { ...b, votes, vote }
+  })
 export const giveBonus = ({ reason, points, to, uid, name }) =>
   addDoc(collection(db, 'errands'), {
     kind: 'bonus',
     item: reason.trim(),
     points,
+    ...(points < 0 ? { vote: 'open', votes: {} } : {}),
     byUid: uid,
     byName: name || 'biri',
     broughtByUid: to.uid,
@@ -146,7 +164,7 @@ export function kindnessBoard(errands) {
     t.trips += trips
   }
   for (const e of errands) {
-    if (isBonus(e)) add(e.broughtByUid, e.broughtByName, e.points, 0)
+    if (isBonus(e)) counts(e) && add(e.broughtByUid, e.broughtByName, e.points, 0)
     else if (e.claims) for (const [uid, c] of Object.entries(e.claims)) okCount(c) && add(uid, c.n, okCount(c), 1)
     else if (e.status === 'done' && e.broughtByUid) add(e.broughtByUid, e.broughtByName, servedCount(e), 1)
   }

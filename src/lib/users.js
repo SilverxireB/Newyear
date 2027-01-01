@@ -6,6 +6,11 @@ export async function deleteUser(uid) {
   await deleteDoc(doc(db, 'users', uid))
 }
 
+// Yönetici adı düzeltir (Google adında soyadı olmayanlar karışmasın).
+export async function setUserName(uid, name) {
+  await updateDoc(doc(db, 'users', uid), { name })
+}
+
 // Kullanıcının ailesini ayarla (ilk giriş seçimi veya yönetici düzeltmesi).
 export async function setUserFamily(uid, familyId) {
   await updateDoc(doc(db, 'users', uid), { familyId })

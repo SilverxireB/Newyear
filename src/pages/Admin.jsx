@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext.jsx'
 import { ensureFamiliesSeeded, renameFamily, subscribeFamilies } from '../lib/families.js'
-import { deleteUser, setUserFamily, setUserRole, subscribeUsers } from '../lib/users.js'
+import { deleteUser, setUserFamily, setUserName, setUserRole, subscribeUsers } from '../lib/users.js'
 import MusicLibraryAdmin from '../components/MusicLibraryAdmin.jsx'
 import { RESETS, resetAllMoney } from '../lib/reset.js'
 import { subscribeSettings, setTabuAdminOnly, setSetting, DEFAULT_SETTINGS } from '../lib/settings.js'
@@ -317,12 +317,18 @@ function UserRow({ user, families, currentUid, adminCount }) {
     setUserRole(user.id, isAdmin ? 'member' : 'admin')
   }
 
+  const rename = () => {
+    const name = prompt('Adı ve soyadı:', user.name)?.trim()
+    if (name && name !== user.name) setUserName(user.id, name).catch(() => alert('Değiştirilemedi, tekrar dene.'))
+  }
+
   return (
     <div className="rounded-xl bg-night-900/50 border border-white/10 p-3 space-y-2">
       <div className="flex items-center gap-2">
         <div className="flex-1 min-w-0">
           <div className="text-sm font-medium flex items-center gap-1.5">
             <span className="truncate">{user.name}</span>
+            <button onClick={rename} className="shrink-0 px-2 py-1 text-sm" aria-label={`${user.name} adını düzelt`}>✏️</button>
             {isAdmin && (
               <span className="shrink-0 text-[10px] bg-gold-500/20 text-gold-300 px-1.5 py-0.5 rounded-full">
                 yönetici

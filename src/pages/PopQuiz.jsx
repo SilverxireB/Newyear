@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { shortName } from '../lib/names.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import { subscribeFamilies } from '../lib/families.js'
 import { useCountdown } from '../lib/countdown.js'
@@ -195,7 +196,7 @@ function Question({ game, uid, joined, join, boss, families, run, busy }) {
 
       <div className="space-y-2.5">
         {[...o].map(Number).map((c) => {
-          const who = Object.entries(game.answers[idx] || {}).filter(([id, a]) => a.c === c && game.players[id]).map(([id]) => game.players[id].name.split(' ')[0])
+          const who = Object.entries(game.answers[idx] || {}).filter(([id, a]) => a.c === c && game.players[id]).map(([id]) => shortName(game.players[id].name))
           const look = open
             ? c === 0 ? 'border-emerald-400/70 bg-emerald-500/25' : choice === c ? 'border-rose-400/60 bg-rose-500/20' : 'border-white/10 bg-white/5 opacity-60'
             : choice === c ? 'border-gold-400 bg-gold-500/25' : 'border-white/15 bg-night-800'
@@ -217,7 +218,7 @@ function Question({ game, uid, joined, join, boss, families, run, busy }) {
       {!open && (
         <p className="text-center text-sm text-slate-300" role="status">
           {choice != null ? 'Cevabın alındı. ' : ''}
-          {rest.length > 0 && `Beklenen: ${rest.slice(0, 4).map((id) => game.players[id].name.split(' ')[0]).join(', ')}${rest.length > 4 ? ` +${rest.length - 4}` : ''}`}
+          {rest.length > 0 && `Beklenen: ${rest.slice(0, 4).map((id) => shortName(game.players[id].name)).join(', ')}${rest.length > 4 ? ` +${rest.length - 4}` : ''}`}
         </p>
       )}
       {open && (
