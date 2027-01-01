@@ -35,7 +35,7 @@ function change(fn) {
     const s = await tx.get(GAME())
     const g = { ...EMPTY, ...(s.exists() ? s.data() : {}) }
     const patch = fn(g)
-    if (patch) tx.set(GAME(), { ...g, ...patch })
+    if (patch) tx.set(GAME(), { ...g, ...patch, at: Date.now() })
   })
 }
 
@@ -139,14 +139,21 @@ function score(g) {
 
 const FINISH = { status: 'end', votes: {}, opened: false, ai: null }
 
+// Son hareketten bu kadar sonra liste eski sayılır: gitmiş kişiler yeni oyunda beklenmesin.
+const STALE = 2 * 3600000
+const isStale = (g) => !!g.at && Date.now() - g.at > STALE
+
 export const joinGame = (uid, name) => change((g) => ({
-    players: { ...g.players, [uid]: name },
+    players: { ...(g.status === 'lobby' && isStale(g) ? {} : g.players), [uid]: name },
     // Açılmış sonuç, yeni biri katılınca geri kapanmasın.
     ...(g.status === 'play' && isRevealed(g) ? { opened: true } : {}),
   }))
 
 export const leaveGame = (uid) =>
   change((g) => ({ players: without(g.players, uid), votes: without(g.votes, uid) }))
+
+// Telefonuyla katılanları boşalt; elle eklenenler kalır.
+export const clearPlayers = () => change((g) => (g.status === 'lobby' ? { players: {}, votes: {} } : null))
 
 export const addExtra = (name) =>
   change((g) => ({ extras: { ...g.extras, [`x${Date.now()}`]: name } }))

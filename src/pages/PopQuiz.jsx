@@ -7,7 +7,7 @@ import { useWakeLock } from '../lib/wakeLock.js'
 import { notifyGame } from '../lib/push.js'
 import { POP_QUIZ } from '../data/popQuiz.js'
 import {
-  RESULT_SECONDS, ROUNDS, SECONDS, answer, best, endQuiz, fastest, isOpen, joinQuiz, leaveQuiz, nextQuestion, nightTotals, openAnswer, scores, startQuiz,
+  RESULT_SECONDS, ROUNDS, SECONDS, answer, best, clearQuizPlayers, endQuiz, fastest, isOpen, joinQuiz, leaveQuiz, nextQuestion, nightTotals, openAnswer, scores, startQuiz,
   subscribePopQuiz, toLobby, waiting,
 } from '../lib/popQuiz.js'
 
@@ -127,11 +127,16 @@ function Lobby({ families, game, uid, joined, join, run, busy, name }) {
         {people.length === 0 && <p className="text-sm text-slate-300">Henüz kimse yok, ilk sen katıl.</p>}
         <ul className="flex flex-wrap gap-2">
           {people.map(([id, p]) => (
-            <li key={id} className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-sm">{p.name}</li>
+            <li key={id} className="flex items-center rounded-full border border-white/10 bg-white/5 text-sm">
+              <span className="py-1.5 px-3">{p.name}</span>
+              <button onClick={() => run(() => leaveQuiz(id))} className="py-1.5 pr-3 text-slate-400" aria-label={`${p.name} çıkar`}>✕</button>
+            </li>
           ))}
         </ul>
-        {joined && (
-          <button onClick={() => run(() => leaveQuiz(uid))} className="text-xs text-slate-400 underline">Vazgeçtim, çıkar</button>
+        {people.length > 0 && (
+          <button onClick={() => confirm('Telefonuyla katılan herkes listeden çıksın mı? Oynayacaklar yeniden katılır.') && run(clearQuizPlayers)} disabled={busy} className="btn-ghost w-full py-2.5 text-sm">
+            🔄 Listeyi boşalt, yeniden katılalım
+          </button>
         )}
       </section>
       {joined && (

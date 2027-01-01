@@ -47,6 +47,7 @@
 
 - Müzik oynatıcısı `src/context/MusicContext.jsx`'te (sayfadan bağımsız, gizli). Konum 10 sn'de bir yazılır; sıklaştırma (ücretsiz Firestore kotası: günde 20 bin yazma)
 - Grupta iki Gizem var (Baharözü, Mısırlı): yalnız ilk ad yazma, `shortName` (`src/lib/names.js`) → "Gizem B."
+- Kim Yapar ve quiz'de katılanlar oyunlar arasında kalır: lobide herkes herkesi ✕ ile çıkarabilir, "Listeyi boşalt" var, 2 saat hareketsizlikten sonra ilk katılan listeyi sıfırlar (`isStale`, `at`)
 - Zamanlayıcı içinden oyun verisi okurken `gameRef` kullan (Tabu puanı eski veriden hep 0 yazılıyordu)
 - Tutar girişi `parseAmount` ile okunur ("1.250" = bin iki yüz elli); `parseFloat` kullanma
 - Tombala'da her ödül tek kişinin: 1. çinko bir satırı, 2. çinko İKİ satırı ilk dolduran (`claimWin` transaction)

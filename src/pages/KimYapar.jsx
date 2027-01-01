@@ -12,6 +12,7 @@ import {
   addExtra,
   backToLobby,
   candidatesOf,
+  clearPlayers,
   countVotes,
   endGame,
   goNext,
@@ -177,19 +178,22 @@ function Lobby({ game, uid, joined, join, run, busy }) {
             return (
               <li key={p.id} className="flex items-center rounded-full border border-white/10 bg-white/5 text-sm">
                 <span className="py-1.5 pl-3 pr-3">{p.name}</span>
-                {(extra || p.id === uid) && (
-                  <button
-                    onClick={() => run(() => (extra ? removeExtra(p.id) : leaveGame(uid)))}
-                    className="py-1.5 pr-3 text-slate-400"
-                    aria-label={`${p.name} çıkar`}
-                  >
-                    ✕
-                  </button>
-                )}
+                <button
+                  onClick={() => run(() => (extra ? removeExtra(p.id) : leaveGame(p.id)))}
+                  className="py-1.5 pr-3 text-slate-400"
+                  aria-label={`${p.name} çıkar`}
+                >
+                  ✕
+                </button>
               </li>
             )
           })}
         </ul>
+        {voters > 0 && (
+          <button onClick={() => confirm('Telefonuyla katılan herkes listeden çıksın mı? Oynayacaklar yeniden katılır.') && run(clearPlayers)} disabled={busy} className="btn-ghost w-full py-2.5 text-sm">
+            🔄 Listeyi boşalt, yeniden katılalım
+          </button>
+        )}
         <form onSubmit={add} className="flex gap-2">
           <input
             className="input py-2.5 flex-1"

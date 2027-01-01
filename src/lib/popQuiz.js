@@ -35,7 +35,7 @@ function change(fn) {
     const s = await tx.get(GAME())
     const g = { ...EMPTY, ...(s.exists() ? s.data() : {}) }
     const patch = fn(g)
-    if (patch) tx.set(GAME(), { ...g, ...patch })
+    if (patch) tx.set(GAME(), { ...g, ...patch, at: Date.now() })
   })
 }
 
@@ -64,8 +64,12 @@ export function pickQuestions(used) {
   }
 }
 
+// Son hareketten bu kadar sonra liste eski sayılır: gitmiş kişiler yeni oyunda beklenmesin.
+const STALE = 2 * 3600000
+const isStale = (g) => !!g.at && Date.now() - g.at > STALE
+
 export const joinQuiz = (uid, name, fam) => change((g) => ({
-  players: { ...g.players, [uid]: { name, fam: fam || '' } },
+  players: { ...(g.status === 'lobby' && isStale(g) ? {} : g.players), [uid]: { name, fam: fam || '' } },
   // Herkes cevapladığı için açılmış soru, yeni biri gelince geri kapanmasın.
   ...(g.status === 'play' && isOpen(g) ? { opened: { ...g.opened, [g.idx]: true } } : {}),
 }))
@@ -73,8 +77,10 @@ export const joinQuiz = (uid, name, fam) => change((g) => ({
 export const leaveQuiz = (uid) =>
   change((g) => ({ players: Object.fromEntries(Object.entries(g.players).filter(([k]) => k !== uid)) }))
 
+export const clearQuizPlayers = () => change((g) => (g.status === 'lobby' ? { players: {} } : null))
+
 export const startQuiz = (uid, name) =>
-  change((g) => (g.status === 'play' ? null : { ...finished(g), logged: false, ...pickQuestions(g.used), status: 'play', host: uid, hostName: name, idx: 0, answers: {}, opened: {} }))
+  change((g) => (g.status === 'play' ? null : { ...finished(g), logged: false, ...pickQuestions(g.used), status: 'play', ...(isStale(g) && g.players[uid] ? { players: { [uid]: g.players[uid] } } : {}), host: uid, hostName: name, idx: 0, answers: {}, opened: {} }))
 
 // Transaction DEĞİL: herkes aynı anda basınca çakışmasın diye yalnız kendi alanını yazar.
 export const answer = (idx, uid, choice) => updateDoc(GAME(), { [`answers.${idx}.${uid}`]: { c: choice, at: serverTimestamp() } })
